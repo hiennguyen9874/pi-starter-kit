@@ -30,11 +30,10 @@
         ]
     },
     "modelCalls": {
-        "enabled": false,
-        "model": "openai/gpt-6-luna",
+        "enabled": true,
+        "model": "openai/gpt-6.1-terra",
         "thinking": "high",
         "maxPerCell": 100,
-        "maxOutputTokens": 8192,
-        "classifier": "opencode/jev-1.13-free"
+        "maxOutputTokens": 8192
     }
 }
