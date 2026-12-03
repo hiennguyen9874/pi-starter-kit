@@ -5,7 +5,10 @@ skillsEnable:
   - codebase-design
   - ponytail
   - ponytail-review
-promptsDisable: ["*"]
+promptsEnable:
+  - fix
+  - commit-after-review
+  - review
 mcpServersEnable: []
 mcpServersDisable:
   - exa
