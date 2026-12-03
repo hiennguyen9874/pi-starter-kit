@@ -4,7 +4,9 @@ skillsEnable:
   - handoff
   - show-me
   - i-have-adhd
-promptsDisable: ["*"]
+promptsEnable:
+  - implement
+  - commit-after-implement
 mcpServersEnable: []
 mcpServersDisable:
   - exa
