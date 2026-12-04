@@ -12,13 +12,13 @@ Write `eval-plan.md` outside the worktrees, before any run:
   - **B**: domain-only instructions (survivors about this repository's domain; generic workflow text removed).
   - **C**: minimal root `AGENTS.md` only, zero `docs/agents/` files.
 - **Prune rule**, default unless the user changes it now: drop the larger text set unless its median beats the smaller set by at least 2 points with zero probe regressions.
-- **Models**: one worker model and one judge model from different vendors, both from the [pi-profile-subagent](../pi-profile-subagent/SKILL.md) model table and confirmed available.
+- **Models**: one worker model and one judge model from different vendors, both from the [pi-profile-subagent](../../coding-agent/pi-profile-subagent/SKILL.md) model table and confirmed available.
 
 **Done when** the user has approved the plan; the plan is then frozen.
 
 ## 2. Run
 
-Run 3 fresh replicates per condition per task. Each replicate gets its own clean `git worktree` at its condition's commit and one isolated worker, run as described in [pi-profile-subagent](../pi-profile-subagent/SKILL.md): profile `minimal/minimal`, `--no-session`, `--mode json`, working directory inside that worktree, same model, thinking level, and task prompt across all replicates. Save each JSON event stream as the raw transcript.
+Run 3 fresh replicates per condition per task. Each replicate gets its own clean `git worktree` at its condition's commit and one isolated worker, run as described in [pi-profile-subagent](../../coding-agent/pi-profile-subagent/SKILL.md): profile `minimal/minimal`, `--no-session`, `--mode json`, working directory inside that worktree, same model, thinking level, and task prompt across all replicates. Save each JSON event stream as the raw transcript.
 
 **Done when** every replicate has exited with its transcript, diff, and built artifacts captured, or is recorded as failed with its cause.
 
