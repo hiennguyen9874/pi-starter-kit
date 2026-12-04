@@ -6,8 +6,14 @@ usage() {
   printf '%s\n' 'Usage: pi-profile PROFILE [PI_ARGS...]' \
     'Run from the project root. Example: pi-profile minimal/read-only --offline' \
     'Set PI_PROFILE_MODE=auto (default), overlay, copy, proot, or direct.' \
+    'Set PI_PROFILE_QUIET=1 to hide informational notices; errors are still shown.' \
     'PRoot mode copies .pi without Bubblewrap or user namespaces.' \
     'Direct mode does not use Bubblewrap and modifies the project .pi in place.'
+}
+
+# Informational notices only; errors always go to stderr.
+notice() {
+  [[ "${PI_PROFILE_QUIET:-}" == 1 ]] || printf 'pi-profile: %s\n' "$1" >&2
 }
 
 case "${1:-}" in
@@ -119,7 +125,7 @@ if [[ "$mode" == direct ]]; then
   cd -- "$root"
   # Unlike isolated modes, profile config itself is shared. Lock before syncing
   # and keep the lock until Pi exits. Do not pass the lock FD to Pi.
-  printf '%s\n' 'pi-profile: direct mode modifies the project .pi in place.' >&2
+  notice 'direct mode modifies the project .pi in place.'
   exec 9>>"$project_pi/npm/.pi-profile.lock"
   if ! flock -xn 9; then
     printf '%s\n' 'pi-profile: project lock is unavailable; close the other launcher session and retry.' >&2
@@ -139,7 +145,7 @@ if [[ "$mode" == auto ]]; then
   if "${sandbox[@]}" "${overlay[@]}" -- /bin/true 2>/dev/null; then
     mode=overlay
   else
-    printf '%s\n' 'pi-profile: overlay unavailable; using a temporary .pi copy.' >&2
+    notice 'overlay unavailable; using a temporary .pi copy.'
     mode=copy
   fi
 fi

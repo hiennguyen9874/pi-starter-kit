@@ -37,6 +37,8 @@ For example, to run inside a container that blocks Bubblewrap:
 PI_PROFILE_MODE=proot pi-profile minimal/read-only --offline
 ```
 
+Set `PI_PROFILE_QUIET=1` to hide informational notices, such as the `auto` fallback to `copy` or the direct-mode reminder. Errors are still printed. This is useful when another agent calls the launcher as a subagent.
+
 In `overlay`, `copy`, and `proot` modes, settings, MCP config, and profile state under `.pi` are private to the launched process and changes there are discarded on exit. Installed packages under `.pi/npm/` and `.pi/git/` are mapped from the original project, not copied; they are shared by profiles and persist after exit. Pi may still install packages that are new to the project. Launcher-managed startups and reloads take a project lock while resolving packages; sessions can run concurrently once loaded. Use one of these isolated modes for concurrent sessions, and avoid running bare `pi install`, `pi remove`, or `pi update` against those shared packages while a wrapped session is using them.
 
 Source files and user-level Pi configuration are still shared. To keep `-c` and `--resume` separate too, pass a different `--session-dir` per profile.

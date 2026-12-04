@@ -91,10 +91,15 @@ check_mode() {
 if [[ -z "${1:-}" ]]; then
   check_mode copy 42 copy
   check_mode auto 42 $'probe\ncopy'
+  PI_PROFILE_MODE=auto "$launcher" test --offline 2> "$work/err" || true
+  grep -q 'overlay unavailable' "$work/err"
+  PI_PROFILE_QUIET=1 PI_PROFILE_MODE=auto "$launcher" test --offline 2> "$work/err" || true
+  [[ ! -s "$work/err" ]]
   check_mode overlay 43 overlay
   PROBE_STATUS=0 check_mode auto 43 $'probe\noverlay'
   check_mode invalid 2 ''
-  [[ $(cat .pi/npm/runs) == $'run\nrun' && $(cat .pi/git/runs) == $'run\nrun' ]]
+  # copy, auto (check_mode), and the two auto stderr checks each ran Pi once.
+  [[ $(cat .pi/npm/runs) == $'run\nrun\nrun\nrun' && $(cat .pi/git/runs) == $'run\nrun\nrun\nrun' ]]
 fi
 
 if [[ "${1:-}" == --proot-only ]]; then
@@ -137,8 +142,8 @@ status=0
 PI_PROFILE_MODE=direct "$launcher" missing --offline || status=$?
 [[ "$status" == 1 && $(cat .pi/settings.json) == original && ! -e .pi/npm/runs ]]
 status=0
-PI_PROFILE_MODE=direct "$launcher" test --offline || status=$?
-[[ "$status" == 42 && $(cat .pi/settings.json) == private ]]
+PI_PROFILE_QUIET=1 PI_PROFILE_MODE=direct "$launcher" test --offline 2> "$work/err" || status=$?
+[[ "$status" == 42 && $(cat .pi/settings.json) == private && ! -s "$work/err" ]]
 [[ ! -s "$BWRAP_LOG" && -z $(ls -A "$TMPDIR") ]]
 [[ $(cat .pi/npm/runs) == run && $(cat .pi/git/runs) == run ]]
 printf '%s\n' 'pi-profile mode tests passed'
