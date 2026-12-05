@@ -26,6 +26,7 @@ packagesDisable:
   - git:github.com/hiennguyen9874/pi-ask-user
   - git:github.com/hiennguyen9874/pi-shake
 extensionsDisable:
+  - ./extensions/system-prompt-appender.ts
   - ./extensions/disable-write-tool.ts
   - ./extensions/disable-read-tool.ts
   - ./extensions/disable-bash-tool.ts

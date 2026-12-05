@@ -35,6 +35,7 @@ packagesDisable:
 extensionsDisable:
   - builtin:codemode
   - builtin:tool-search
+  - ./extensions/system-prompt-appender.ts
   - ./extensions/disable-write-tool.ts
   - ./extensions/disable-read-tool.ts
   - ./extensions/disable-bash-tool.ts

@@ -33,3 +33,4 @@ extensionsEnable:
 extensionsDisable:
   - ./extensions/disable-read-tool.ts
   - ./extensions/disable-bash-tool.ts
+  - ./extensions/system-prompt-appender.ts

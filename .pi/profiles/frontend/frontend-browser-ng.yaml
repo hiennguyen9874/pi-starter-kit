@@ -50,6 +50,7 @@ packagesDisable:
 extensionsEnable:
   - ./extensions/system-prompt-appender.ts
 extensionsDisable:
+  - ./extensions/system-prompt-appender.ts
   - ./extensions/disable-write-tool.ts
   - ./extensions/disable-read-tool.ts
   - ./extensions/disable-bash-tool.ts

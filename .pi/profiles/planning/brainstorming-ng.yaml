@@ -30,3 +30,5 @@ packagesEnable:
   - git:github.com/hiennguyen9874/pi-ask-user
   - npm:pi-observational-memory
 packagesDisable: []
+extensionsDisable:
+  - ./extensions/system-prompt-appender.ts
