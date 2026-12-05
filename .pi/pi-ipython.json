@@ -6,7 +6,9 @@
         "source": "uv",
         "version": "3.13",
         "defaultPackages": true,
-        "packages": ["tree-sitter-language-pack"]
+        "packages": [
+            "tree-sitter-language-pack"
+        ]
     },
     "output": {
         "maxBytes": 51200,
@@ -35,5 +37,12 @@
         "thinking": "high",
         "maxPerCell": 100,
         "maxOutputTokens": 8192
+    },
+    "contextManagement": {
+        "enabled": true,
+        "noticeThreshold": 200000,
+        "collapse": true,
+        "list": false,
+        "meter": false
     }
 }
