@@ -27,7 +27,8 @@ skillsEnable:
   - no-comments
   - prune-comments
 skillsDisable: []
-promptsDisable: ["*"]
+promptsEnable:
+  - plan-prune-comments
 mcpServersEnable: []
 mcpServersDisable:
   - exa
