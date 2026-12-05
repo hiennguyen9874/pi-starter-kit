@@ -6,7 +6,7 @@
         "source": "uv",
         "version": "3.13",
         "defaultPackages": true,
-        "packages": []
+        "packages": ["tree-sitter-language-pack"]
     },
     "output": {
         "maxBytes": 51200,
