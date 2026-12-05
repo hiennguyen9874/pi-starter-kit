@@ -43,6 +43,6 @@
         "noticeThreshold": 200000,
         "collapse": true,
         "list": false,
-        "meter": false
+        "meter": "auto"
     }
 }
