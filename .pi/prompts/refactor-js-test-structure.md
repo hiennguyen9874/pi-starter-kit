@@ -8,3 +8,6 @@ Reorganize the JavaScript/TypeScript test suite into a structure where each file
 4. **Move.** Relocate and split files according to the design. Preserve each test body verbatim; change only imports, mock declarations, setup hooks, and file placement. Move each snapshot with its test and regenerate obsolete snapshot files; rewrite relative paths built from `import.meta.url` or `__dirname`. Update include globs, `tsconfig` `include`, setup paths, and CI paths as the new layout requires.
 5. **Verify.** Re-list and run the suite, and re-run the typecheck. Done when the test count matches the baseline, every baseline test ID maps to exactly one new test ID, every test's result matches its baseline result, no snapshot is written or reported obsolete, and the typecheck is as clean as at baseline. Fix any discrepancy before reporting.
 6. **Report.** Show the new tree, a mapping table from old to new locations covering every test, helpers and fixtures moved, config changes, and the before/after verification results. State any test whose result changed, any unresolved blocker, and any subject boundary you judged ambiguous.
+
+User Request:
+$ARGUMENTS
