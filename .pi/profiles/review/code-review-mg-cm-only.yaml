@@ -37,7 +37,6 @@ packagesEnable:
 packagesDisable:
   - npm:pi-observational-memory
   - npm:@hiennguyen9874/pi-multi-edit
-  - git:github.com/hiennguyen9874/pi-notebook-mode@feat/single-edit-nested-tool
   - npm:@howaboua/pi-codex-conversion
   - git:github.com/hiennguyen9874/pi-ask-user
   - git:github.com/hiennguyen9874/pi-shake
