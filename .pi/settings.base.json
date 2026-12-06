@@ -20,7 +20,7 @@
     "-npm:@gotgenes/pi-subagents",
     "-npm:pi-subagents-lite",
     "-npm:pi-intercom",
-    "npm:@narumitw/pi-stamp"
+    "git:github.com/hiennguyen9874/pi-stamp"
   ],
   "extensions": [
     "-builtin:mcp",
