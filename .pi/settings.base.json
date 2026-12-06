@@ -149,7 +149,7 @@
       "maxOutputTokens": 8192
     },
     "contextManagement": {
-      "enabled": true,
+      "enabled": false,
       "noticeThreshold": 200000,
       "collapse": true,
       "list": false,
