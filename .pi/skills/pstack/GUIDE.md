@@ -47,7 +47,9 @@ agent sẽ:
 2. **Gọi các skill khác khi từng bước cần**, ví dụ `why` để tra lịch sử regression, `architect` nếu bản fix đi qua ranh giới hàm, `tdd` nếu có đường test rẻ.
 3. **Viết câu trả lời đã qua `unslop`**: câu ngắn, khẳng định, mỗi claim đi kèm bằng chứng hoặc nhãn (*measured / inferred / guess*).
 
-Bạn không cần biết tên playbook. Chỉ cần nói **mục tiêu và cách kiểm tra là xong** ("repro first", "verify it really works").
+Bạn không cần biết tên playbook. Chỉ cần nói **mục tiêu và cách kiểm tra là xong** ("repro first", "verify it really works"). Không có playbook nào khớp thì `/poteto-mode` chuyển sang `figure-it-out` để thiết kế quy trình mới. Nếu không chắc nên dùng skill nào, `/poteto-help` trả lời câu hỏi về pstack và soạn prompt theo use case (từ v0.15.51 nó còn hướng dẫn cách dùng `/no-prose` và `/reframe`).
+
+@cu30rry_ tóm lại rằng pstack chỉ có hai nguyên tắc thiết kế cần nhớ: (1) định nghĩa quy trình cho công việc chất lượng cao, (2) **Guard the Context Window**. Playbook và principle là thứ agent tự tra, người dùng chủ yếu chỉ nói chuyện với `/poteto-mode`.
 
 Có một chi tiết kỹ thuật đáng chú ý: **58/59 skill đặt `disable-model-invocation: true`**. Model không tự gọi chúng được, chỉ có slash command hoặc `/poteto-mode` (đọc file `../<name>/SKILL.md` theo đường dẫn) mới kích hoạt. Nhờ vậy danh mục skill không làm bẩn context, và toàn bộ hệ thống chỉ "thức dậy" qua một cửa duy nhất.
 
@@ -150,7 +152,10 @@ Với những thứ test khó chạm tới (race, retry, state machine, parser),
 
 - `/create-formal-verification-skill`: chọn một thuộc tính đáng giá nhất, kiểm chứng bằng công cụ phù hợp (TLA+, model checker…), **chứng minh check này bắt được một bug thật**, rồi sinh skill để chạy lại.
 - `/maintain-formal-verification-skill`: đồng bộ model với code sau mỗi lần thay đổi và phân biệt *drift của model* với *bug của code*.
-- `/statechart`: kiểm một mô hình TLA+ rồi vẽ Mermaid statechart cho người sở hữu hành vi đó xem, kèm đường đi ngắn nhất tới từng trạng thái vi phạm.
+- `/statechart`: kiểm một mô hình TLA+ rồi vẽ Mermaid statechart cho người sở hữu hành vi đó xem, kèm đường đi ngắn nhất tới từng trạng thái vi phạm. Ban đầu nó được làm để giải thích cho người không chuyên. @cu30rry_ gợi ý một thói quen đơn giản: chạy `/statechart` sau mỗi lượt `/poteto-mode` là đã có được phần lớn lợi ích của formal verification mà không phải học sâu.
+  - **Lean 4 (v0.15.49)**: `statechart FILE.lean THEOREM` xuất `lemmas.mmd` (đồ thị phụ thuộc bổ đề), `proof.mmd` (cây chứng minh), `report.md` (audit) và `facts.json`. Exit code `0` là chứng minh đã đóng; `1` là còn `sorry`, bước fail, goal chưa đóng, native code hoặc tiên đề tự đặt; `2` là sai tham số/`--view` hoặc phiên bản Lean không hỗ trợ (chỉ Lean v4.34.1).
+  - `--view` gắn nhãn tiếng Anh dễ đọc và ẩn bổ đề không có vấn đề, nhưng **không ẩn được** `sorry`, bước fail, tiên đề tự đặt, native computation hay bổ đề phụ thuộc chúng (cố ẩn thì exit 2). `--tactics` đưa dòng tactic gốc trở lại cây. Sơ đồ chỉ để giải thích, không thay thế việc build hay kiểm tiên đề.
+  - TLC chậm và cần Java. Có thể thay TLC bằng `rtlc` và TLA+ bằng `tla-ts` để chạy nhanh hơn và không phụ thuộc môi trường.
 
 ### 3.4 Chọn tech stack theo khả năng kiểm chứng
 
@@ -172,6 +177,8 @@ Part 2 mô tả hai kiểu thất bại phổ biến: agent **không hiểu ý �
 | `/ketchup`, `/ketchup-video`, `/bro` | Tóm tắt những gì đã xảy ra và các quyết định đang chờ bạn, bằng lời thường hoặc video slide |
 | `/sharpen`, `/reframe` | Làm prompt *sâu hơn chứ không to hơn*, hoặc học thuật ngữ chuyên gia để mô tả đúng thứ mình đang xây |
 
+Một luồng hay dùng (@fiapp_pro, @TheCoderBtw): yêu cầu còn mơ hồ thì `/reframe` để phân tích có hệ thống và học thuật ngữ chuyên gia, sau đó `/sharpen` để chuyển thành ngôn ngữ chuyên môn rồi mới triển khai. Yêu cầu đã rõ thì `/sharpen` thẳng. @bao3 xếp `/reframe`, `/unslop`, `/interrogate` vào nhóm ba skill nên lấy về dùng đầu tiên.
+
 Theo poteto, phần research mà `/teach` làm ra không chỉ có ích cho người. Việc phải giải thích buộc agent đọc code thật thay vì phát biểu tự tin mà không có dữ liệu.
 
 ---
@@ -185,6 +192,8 @@ README có hẳn một mục *"why are there no planning skills"*. Lập luận 
 - **`/architect`**: phác thảo type, signature, module từ góc nhìn call site. Có thể chạy nhiều runner thuộc các họ model khác nhau, cross-judge theo rubric, rồi mới điền implementation. Nếu cần `any`, cast ép kiểu, hay cùng một workaround lặp lại ở nhiều nơi, đó là **bằng chứng kiến trúc sai**, và agent bỏ đi làm lại.
 - **Multi-phase plan** chỉ dùng *sau khi* đã có thiết kế, như một kế hoạch thực thi chiến thuật. Mỗi mục gắn với verification, có script kiểm cấu trúc, và mỗi PR nhỏ, độc lập.
 
+Khi cần tự làm công cụ, dùng `/poteto-mode Build the lever <yêu cầu>` (principle `build-the-lever`): làm thủ công lần đầu rồi mới viết công cụ, chạy lại một lần để xác nhận cho ra cùng kết quả, và chỉ viết script nhỏ nhất đủ dùng, không dựng framework.
+
 Poteto **phản đối review đối kháng trên plan trừu tượng**: agent sẽ "ảo giác rủi ro" và dựng phòng thủ cho những edge case không bao giờ xảy ra. Đối kháng chỉ có giá trị khi chạy trên code thật, và đó là lý do tồn tại của `/interrogate`.
 
 ---
@@ -194,9 +203,21 @@ Poteto **phản đối review đối kháng trên plan trừu tượng**: agent 
 README dùng cụm *"fearless parallelism"*: khi tin được một agent làm sâu và có kiểm chứng, bạn mới song song hoá được với sự tự tin.
 
 - **`/arena`** gồm các pha Frame, Fan out, Cross-judge, Pick, Graft, Verify. Mọi ứng viên nhận cùng prompt (prompt là hợp đồng). Rubric 3–6 tiêu chí *chỉ* người chấm thấy. Mỗi ứng viên có worktree riêng. Chọn một bản làm nền rồi **ghép phần tốt nhất của các bản thua** vào.
-- **`/swarm`**: N worker chạy trên các lát cắt khác nhau (theo package, theo race, theo kịch bản fuzz) rồi gộp thành một báo cáo. Kết hợp với verification skill để xác nhận cải thiện perf với cỡ mẫu đủ lớn.
-- **`/interrogate`**: các adversary thuộc nhiều hãng model cố phá thay đổi của bạn. **Chỉ những finding được một lần chạy chứng minh mới được giữ** (test fail, script repro, output sai). Style, naming và rủi ro giả định đều bị loại. Skill này chỉ báo cáo, không tự sửa.
+- **`/swarm`**: N worker chạy trên các lát cắt khác nhau (theo package, theo race, theo kịch bản fuzz) rồi gộp thành một báo cáo. Kết hợp với verification skill để xác nhận cải thiện perf với cỡ mẫu đủ lớn. Có ba chế độ:
+  - **Partition**: chia task thành các phần không chồng nhau, mỗi worker chỉ lo phần của mình.
+  - **Race**: nhiều worker cùng một brief chạy độc lập, chọn bản tốt nhất (best-of-n thật sự).
+  - **Mix**: phần chia được thì partition, phần đáng chạy nhiều bản thì race, cuối cùng gộp lại. Hợp với task có rủi ro không đều.
+  Swarm còn dùng được cho fuzzing, monkey test và exploratory test, mỗi agent nhỏ giữ một góc nhìn.
+- **`/interrogate`**: các adversary thuộc nhiều hãng model cố phá thay đổi của bạn. **Chỉ những finding được một lần chạy chứng minh mới được giữ** (test fail, script repro, output sai). Sau đó các lệnh được chạy lại để xác minh, finding cùng root cause được gộp, finding không chạy lại được bị bỏ. Style, naming và rủi ro giả định đều bị loại. Skill này chỉ báo cáo, không tự sửa. Đây cũng là câu trả lời cho câu hỏi hay gặp "review bằng agent làm sao tránh vòng lặp vô tận" (@letstri): chỉ sửa những gì chứng minh được bằng lệnh chạy, không sửa theo ý kiến.
 - **`/blast-radius`**: tìm những gì một thay đổi nhỏ có thể làm hỏng ngoài phạm vi diff, và chứng minh "điều duy nhất khiến nó an toàn" bằng cách chạy code.
+
+Chọn nhanh (@cu30rry_, @ChatGptAstra):
+
+| Muốn | Dùng |
+| --- | --- |
+| So sánh phương án thiết kế (không có đáp án duy nhất) | `/arena` (chạy với Opus + Gemini; ba hướng: phá bỏ tiền đề, dựa trên bằng chứng, dựa trên bằng chứng và nhắm điểm tối đa) |
+| Xử lý khối lượng lớn hoặc chọn best-of-n thật | `/swarm` |
+| Tìm lỗ hổng trước khi commit | `/interrogate` |
 
 Về hạ tầng, poteto khuyên dùng **Cloud Agents thay vì worktree** khi cần chạy nhiều: worktree tốn đĩa và tài nguyên máy, còn cloud agent có máy riêng, có snapshot, quay được video và chụp ảnh.
 
@@ -227,13 +248,25 @@ Thứ tự ưu tiên:
 3. **Test hành vi**.
 4. **Docs hoặc rule cho agent** để *cuối cùng*, chỉ dành cho những việc cần phán đoán, vì "agent bỏ qua thì cũng không có gì fail".
 
+Khi `/correct` dọn test: test chỉ khoá hình dạng implementation thì thay bằng formal model, test trên DB thật hoặc e2e. Nhưng **test bảo vệ hành vi bảo mật hoặc pháp lý thì giữ hết**. @cu30rry_ khuyên khi nhờ agent dọn test, bắt nó phân loại từng test ứng viên ("khoá hình dạng nội bộ" hay "bảo vệ hành vi bảo mật/pháp lý") và không đụng vào nhóm sau. Chỉ đưa tiêu chí xoá mà không đưa tiêu chí giữ thì test cần bảo vệ cũng có thể bị dọn.
+
 Mỗi check mới phải được **chứng minh là fail trên một lỗi thật trong quá khứ**. Repo giữ một bảng *rule ↔ cơ chế enforce*. Nếu một rule đã có mà lỗi vẫn lặp lại, đó là tín hiệu phải đẩy rule lên cấp cao hơn. Trong bài nói, poteto gắn nhãn cấp thứ tư (review thủ công) là **"ngmi"**.
 
 Các skill cùng tinh thần:
 
-- `/no-comments` spawn **Comment Sicko**, một subagent "ghét comment" một cách cuồng nhiệt. Nó xoá comment kể lại code, đánh dấu `MUST KILL` vào symbol cần rename/extract/type lại để hành vi tự hiển nhiên, và chỉ tha cho license header, ràng buộc từ bên ngoài, doc comment của public API.
+- `/no-comments` spawn **Comment Sicko**, một subagent "ghét comment" một cách cuồng nhiệt (là reviewer, không phải người viết code). Nó xoá comment kể lại code, đánh dấu `MUST KILL` vào symbol cần rename/extract/type lại để hành vi tự hiển nhiên, và chỉ tha cho license header, ràng buộc từ bên ngoài, doc comment của public API. Comment giải thích workaround thì sửa chính workaround bằng cấu trúc. Comment kiểu "đừng xoá"/"đừng đổi" thì đề xuất thay bằng cách rẻ nhất trong type, runtime check, test, lint CI, rồi mới xoá. @cu30rry_ khuyên mọi dự án nên dùng skill này, kể cả khi không dùng phần còn lại của pstack.
+- `/no-prose` (v0.15.51) làm với văn bản cho agent (AGENTS.md, CLAUDE.md, rule, skill, doc kiến trúc/spec) điều mà `/correct` làm với lỗi lặp lại: chuyển thành code, type, lint, test rồi xoá văn bản. Phân biệt: **lặp lại cùng một lỗi → `/correct`; rule/doc ngày càng dày → `/no-prose`**. Nó đóng gói prompt poteto công bố:
+  1. **Inventory**: liệt kê mọi doc/rule/skill kèm kích thước, phân loại từng claim: *lặp lại code/type* (xoá), *enforce được bằng máy* (chuyển thành linter, compiler check, typed API, test rồi xoá văn bản), *phán đoán không rút gọn được* (giữ nếu ngắn).
+  2. **Prune & enforce**: đưa rule vào CI/lint/test trước, xoá văn bản chết, thu gọn instruction gốc chỉ còn những gì check tự động không bắt được.
+  3. **Blinded ablation eval** trước khi giữ phần còn lại: 1–2 task thật có rubric khách quan; đăng ký trước luật cắt (ví dụ bỏ bộ văn bản lớn hơn trừ khi median hơn ít nhất 2 điểm); 3 replicate độc lập mỗi điều kiện, trên commit sạch chỉ khác phần văn bản: A = đầy đủ, B = chỉ domain, C = root tối thiểu (0 skill/doc). Kiểm transcript xem file nào thật sự được mở. Chấm mù diff + artifact bằng judge model riêng và probe test tự động.
+  4. **Report**: scorecard, doc/skill chưa từng được mở, chỗ văn bản thêm vào gây hại hay có ích; xoá mọi thứ trượt luật cắt. Lỗi lặp lại thì biến thành test/lint, không viết thêm văn bản.
+  Cùng bản này, eval mù được làm chặt hơn: cường độ eval theo quy mô thay đổi, đặt tiêu chí pass trước khi chạy, ưu tiên check tự động hơn judge model, đảo thứ tự A/B, kiểm thiên lệch "viết dài điểm cao hơn", và đối chiếu log thật để chắc model không nhìn trộm đáp án.
 - `/reflect` khai thác transcript để tìm bài học bền vững và chuyển thành chỉnh sửa vào skill hiện có.
 - `/automate-me` biến phong cách làm việc của bạn thành skill `mode` riêng.
+
+Poteto: *"hầu hết văn bản không cấu trúc trong codebase là một khoản nợ"*. Có kỷ luật thì chạy eval, và bạn có thể bất ngờ thấy nó làm model kém đi. Tốt hơn là làm cho code tự hiển nhiên để không cần văn bản. "Kim tự tháp ngược" của poteto xếp thứ tự đầu tư thời gian: codebase → phân tích tĩnh → verification → ràng buộc bằng văn bản → review của người (hai mục cuối không khuyến khích). Các principle tương ứng: `encode-lessons-in-structure` (sắp viết cùng một chỉ dẫn lần thứ hai thì biến nó thành lint, flag, runtime check hoặc script, và đã sửa bằng cấu trúc thì không giữ chỉ dẫn văn bản), `subtract-before-you-add` (xoá chỉ dẫn thừa và template phô trương trước khi thêm).
+
+**Routine nên lên lịch** (@cu30rry_): `/reflect` (cải thiện skill từ lịch sử hội thoại), `/correct` (commit và review comment gần đây → cơ chế tất định / skill / rule), `/maintain-verification-skill` (cập nhật verification skill và Feature Map), `/maintain-formal-verification-skill` (cập nhật formal verification skill).
 
 RayFernando1337 gom tất cả lại thành một prompt cho repo:
 
@@ -274,6 +307,8 @@ Vòng ngoài là bước tiếp theo. Automation `benny` (đi kèm repo) nghe b�
 4. **Bằng chứng hơn lời khẳng định.** Repro trước rồi mới fix, finding phải chạy được, con số phải giải thích được, "inconclusive" không phải pass.
 5. **Codebase là nguồn sự thật duy nhất.** Feature map là bộ nhớ nén của code. Plan dùng xong thì xoá. Docs xếp cuối.
 6. **Đổi chi phí review lấy chi phí công cụ.** Đầu tư vào verification CLI như hạ tầng, thậm chí có người trực on-call cho nó.
+7. **Prompt nên hơi "hoang tưởng".** Poteto: *"make this 100x faster"*, *"delete half the codebase without breaking anything"*, *"turn every bug we've ever fixed into a property test"*, *"find all implicit invariants, formally prove them or find counterexamples"*. Đặt mục tiêu tham vọng và để verification giữ chất lượng.
+8. **Chống phình code.** Các principle `redesign-from-first-principles`, `subtract-before-you-add`, `attack-the-premise` giúp chặn vòng "implement → review → phát hiện phình → làm lại". Một lỗi hay gặp: agent tự viết lại thư viện thay vì dùng thư viện có sẵn (@Vtrivedy10). Nên tham gia sớm ở các quyết định lớn.
 
 ## 11. Giới hạn và lưu ý
 
@@ -281,15 +316,17 @@ Vòng ngoài là bước tiếp theo. Automation `benny` (đi kèm repo) nghe b�
 - **Gắn chặt với Cursor**: Cloud Agents, Automations, Bugbot, `/loop`, plugin `cursor-team-kit` (`/deslop`, `control-ui`). Trên Claude Code có adapter, nhưng những bước chỉ Cursor có sẽ bị bỏ qua.
 - **Chi phí gián tiếp của việc không cho model tự gọi skill.** Mỗi lần skill này gọi skill khác thêm một bước đọc file và thêm context (@chenchengpro).
 - **Nền tảng phải có trước.** Thiếu verification thì nhiều agent hơn chỉ *đắt hơn chứ không đáng tin hơn*.
+- **Không phải bùa hộ mệnh.** pstack bổ sung *kỷ luật kỹ thuật* chứ không nâng trần trí tuệ của model. Với thay đổi nhỏ, chạy toàn bộ flow là "dùng dao mổ trâu giết gà" (@dohewater). `/arena` và các skill fan-out khác thường không cần khi token có hạn (@CyanCloud77).
+- **Đừng tự xây harness.** Software factory/harness tự chế là cái hố, trừ khi đó chính là sản phẩm của bạn. Dùng pstack làm nền và chỉ thêm thứ sản phẩm thật sự cần (@cu30rry_).
 
 ## 12. Lộ trình áp dụng gợi ý
 
 1. Cài pstack, chạy `/setup-pstack`.
 2. Chạy `/create-verification-skill` cho dự án chính và đầu tư vào CLI cho đến khi nó ổn định. Lên lịch chạy `/maintain-verification-skill` hằng ngày.
 3. Dùng `/poteto-mode` + "repro first / verify" cho bug và feature hằng ngày. Dùng `/how`, `/why`, `/teach` trước khi động vào code lạ.
-4. Mỗi khi phải sửa agent lần thứ hai cho cùng một lỗi, chạy `/correct`.
+4. Mỗi khi phải sửa agent lần thứ hai cho cùng một lỗi, chạy `/correct`. Khi AGENTS.md/rule bắt đầu phình, chạy `/no-prose`. Sau mỗi `/poteto-mode` có logic trạng thái, chạy `/statechart`.
 5. Khi đã tin được agent: dùng prototype, arena, interrogate cho quyết định lớn, rồi chuyển sang autonomous run, cloud agents, và automation (benny) cho vòng ngoài.
 
 ---
 
-**Nguồn:** README pstack · Guide · poteto Part 1 · poteto Part 2 · Talk AIE · ví dụ verification skill: poteto/verification-skill-example · nhận xét của @cu30rry_, @chenchengpro, @RayFernando1337, @savvy_luvvvv.
+**Nguồn:** README pstack · Guide · poteto Part 1 · poteto Part 2 · Talk AIE · ví dụ verification skill: poteto/verification-skill-example · nhận xét của @cu30rry_, @chenchengpro, @RayFernando1337, @savvy_luvvvv, @0xg4tsby, @0xSoural, @dohewater, @TheCoderBtw, @letstri, @qiwihuix, @CyanCloud77, @fiapp_pro, @hdoria, @Vtrivedy10, @bao3, @ChatGptAstra, @star_flow_ai · poteto: tweet "delusional prompts", tweet "unstructured text is a liability" và prompt audit (nguồn của `/no-prose`).
