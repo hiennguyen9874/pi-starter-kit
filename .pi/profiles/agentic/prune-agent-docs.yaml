@@ -1,7 +1,6 @@
 skillsEnable:
   - prune-agent-docs
   - writing-for-agents
-  - pi-profile-subagent
 skillsDisable: []
 promptsDisable: ["*"]
 mcpServersEnable: []
