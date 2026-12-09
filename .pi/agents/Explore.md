@@ -4,7 +4,6 @@ display_name: Explore
 description: Fast codebase exploration agent (read-only)
 tools: [read, bash, grep, find, ls]
 skills: false
-extensions: false
 model: openai/gpt-6-luna
 thinking: high
 include_system_prompt: false
