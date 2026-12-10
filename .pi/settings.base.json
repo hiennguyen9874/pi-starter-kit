@@ -116,7 +116,9 @@
       "source": "uv",
       "version": "3.13",
       "defaultPackages": true,
-      "packages": ["tree-sitter-language-pack"]
+      "packages": [
+        "tree-sitter-language-pack"
+      ]
     },
     "output": {
       "maxBytes": 51200,
@@ -127,7 +129,9 @@
     },
     "piTools": {
       "list": true,
-      "search": true
+      "search": true,
+      "compact": true,
+      "api": true
     },
     "prelude": {
       "defaults": true,
