@@ -34,7 +34,7 @@ packagesDisable:
   - npm:pi-observational-memory
   - git:github.com/linearuncle/pi-openai-web-search
 extensionsDisable:
-  - builtin:codemode
+  - ./extensions/codemode-direct-write.ts
   - builtin:llama.cpp
   - ./extensions/disable-project-context.ts
   - ./extensions/system-prompt-appender.ts
@@ -44,7 +44,7 @@ extensionsDisable:
   - ./extensions/disable-edit-tools.ts
 extensionsEnable:
   - builtin:mcp
-  - ./extensions/codemode-direct-write.ts
+  - builtin:codemode
   - builtin:tool-search
 extra:
   override:

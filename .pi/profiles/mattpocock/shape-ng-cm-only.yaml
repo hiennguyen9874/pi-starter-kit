@@ -34,7 +34,7 @@ packagesDisable:
   - npm:@spences10/pi-confirm-destructive
   - git:github.com/hiennguyen9874/pi-shake
 extensionsDisable:
-  - builtin:codemode
+  - ./extensions/codemode-direct-write.ts
   - builtin:tool-search
   - ./extensions/system-prompt-appender.ts
   - ./extensions/disable-write-tool.ts
@@ -42,7 +42,7 @@ extensionsDisable:
   - ./extensions/disable-bash-tool.ts
   - ./extensions/disable-edit-tools.ts
 extensionsEnable:
-  - ./extensions/codemode-direct-write.ts
+  - builtin:codemode
 extra:
   override:
     defaultTools:

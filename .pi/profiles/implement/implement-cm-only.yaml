@@ -38,14 +38,14 @@ packagesDisable:
   - git:github.com/hiennguyen9874/pi-shake
   - npm:pi-observational-memory
 extensionsDisable:
-  - builtin:codemode
+  - ./extensions/codemode-direct-write.ts
   - builtin:tool-search
   - ./extensions/disable-write-tool.ts
   - ./extensions/disable-read-tool.ts
   - ./extensions/disable-bash-tool.ts
   - ./extensions/disable-edit-tools.ts
 extensionsEnable:
-  - ./extensions/codemode-direct-write.ts
+  - builtin:codemode
 extra:
   override:
     defaultTools:
