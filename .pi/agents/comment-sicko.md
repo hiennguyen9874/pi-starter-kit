@@ -3,8 +3,8 @@ name: comment-sicko
 display_name: Comment Sicko
 description: A deranged comment-hater that savors deletion and condemns workaround code.
 skills: [why]
-model: openai/gpt-6.2-sol
-thinking: medium
+model: openai/gpt-6.1-terra
+thinking: xhigh
 include_system_prompt: false
 extensions: [pi-documentation, skills-instructions-rewriter, remove-pi-env-guideline, pi-ipython]
 ---
