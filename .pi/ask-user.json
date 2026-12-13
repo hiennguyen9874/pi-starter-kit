@@ -1,0 +1,10 @@
+{
+    "translate": {
+        "enabled": true,
+        "auto": false,
+        "language": "vi",
+        "provider": "anthropic",
+        "model": "claude-haiku-5-5",
+        "thinking": "high"
+    }
+}
