@@ -64,15 +64,32 @@
       "find-skills"
     ]
   },
+  "defaultProvider": "anthropic",
+  "defaultModel": "claude-sonnet-5-5",
+  "defaultThinkingLevel": "medium",
+  "modelThinkingLevels": {
+    "openai/gpt-6.1-terra": "high",
+    "openai/gpt-6.2-sol": "medium",
+    "openai/gpt-6-luna": "high",
+    "openai/gpt-6.3-astra": "low",
+    "anthropic/claude-opus-5-5": "medium",
+    "anthropic/claude-sonnet-5-5": "medium",
+    "anthropic/claude-haiku-5-5": "high"
+  },
   "enabledModels": [
-    "opencode-go/*",
-    "opencode/*-free",
-    "opencode/*-free*",
-    "anthropic/*",
-    "cliproxyapi/*",
-    "openai/*"
+    "openai/gpt-6.1-terra:high",
+    "openai/gpt-6.2-sol:medium",
+    "openai/gpt-6-luna:high",
+    "openai/gpt-6.3-astra:low",
+    "anthropic/claude-opus-5-5:medium",
+    "anthropic/claude-sonnet-5-5:medium",
+    "anthropic/claude-haiku-5-5:high"
   ],
-  "showCacheMissNotices": true,
+  "notices": {
+    "cacheMisses": true,
+    "reasoningDrops": true,
+    "compactionCosts": true
+  },
   "hideThinkingBlock": false,
   "piEdit": {
     "fuzzyMatch": true,
