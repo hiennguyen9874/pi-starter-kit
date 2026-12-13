@@ -22,6 +22,11 @@ Nhóm này gồm các skill để viết tài liệu kỹ thuật, biên tập v
 - **Khi dùng:** Khi cần nói lại nội dung gần nhất cho rõ và ngắn gọn hơn.
 - **Lưu ý:** Skill chỉ yêu cầu diễn đạt lại tin nhắn gần nhất.
 
+### [no-prose](no-prose/SKILL.md)
+
+- **Công dụng:** Rà soát tài liệu và chỉ dẫn cho agent, chuyển các quy tắc có thể tự động kiểm tra thành code, type, lint hoặc test; đánh giá mù để quyết định phần văn bản nào đáng giữ lại.
+- **Khi dùng:** Khi muốn rút gọn `AGENTS.md`, quy tắc, skill hoặc tài liệu kiến trúc mà không làm mất chỉ dẫn hữu ích.
+
 ## Kết hợp các skill
 
 - **Quy trình được `technical-writing` nêu rõ:** Viết hoặc rà soát tài liệu bằng `technical-writing`, rồi áp dụng `unslop` để tìm và sửa các kiểu diễn đạt AI. Đây là hướng dẫn có trong skill.

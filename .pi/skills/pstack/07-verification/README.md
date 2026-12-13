@@ -14,7 +14,7 @@ Nhóm này hỗ trợ tạo, chạy và duy trì cách kiểm chứng hành vi �
 
 - [`show-me-your-work`](show-me-your-work/SKILL.md) — Ghi nhật ký quyết định dạng TSV để người khác rà soát công việc dài hạn hoặc chạy không giám sát. Dùng khi cần lưu lý do, bằng chứng và kết quả cho các quyết định quan trọng. Nhật ký mặc định là artifact làm việc, append-only; skill còn yêu cầu đối chiếu nhật ký với transcript và review chéo trước khi bàn giao. Các script và đường dẫn được nêu trong skill không mặc nhiên dùng được trong pi.
 
-- [`statechart`](statechart/SKILL.md) — Kiểm tra mô hình TLA+ và biểu diễn các trạng thái, chuyển tiếp cùng đường đi ngắn nhất dẫn tới vi phạm quy tắc thành Mermaid statechart. Dùng khi cần xem đường đi qua các trạng thái hoặc trình bày lỗi mô hình dưới dạng dễ đọc. Cần hiểu giới hạn của mô hình, bounds và kết quả TLC; khi mô hình mô tả mã thực, skill yêu cầu đối chiếu đường đi lỗi với mã. Cách chạy phụ thuộc script, runtime và công cụ ngoài; không nên coi đó là lệnh pi.
+- [`statechart`](statechart/SKILL.md) — Kiểm tra mô hình TLA+ bằng TLC hoặc phân tích chứng minh Lean 4 rồi vẽ sơ đồ Mermaid. Với TLA+, sơ đồ chỉ đường đi ngắn nhất dẫn đến vi phạm; với Lean 4, sơ đồ biểu diễn quan hệ giữa các bổ đề, cây chứng minh và các bước còn thiếu hoặc lỗi. Cách chạy phụ thuộc script, runtime và công cụ ngoài; không nên coi đó là lệnh pi.
 
 ## Kết hợp các skill
 
