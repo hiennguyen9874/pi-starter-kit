@@ -1,0 +1,124 @@
+# pstack: poteto's pstack ported from Cursor to pi.
+#
+# Skills: .pi/skills/pstack-pi/ (flat, one folder per skill). Every skill except setup-pstack
+# sets `disable-model-invocation: true`, so the model never sees them in <available_skills>.
+# The user starts with `/skill:pstack-mode` (or another `/skill:<name>`), and pstack-mode reads
+# the others by path (`../<name>/SKILL.md`). Disabling a skill here hides its `/skill:` command
+# but does not stop a path read.
+#
+# Subagents: pi-subagents-lite. Its `Agent` tool takes no model, so the role is the agent type:
+# .pi/agents/pstack-{agent,worker,explorer,panel-1,panel-2,panel-3}.md (+ comment-sicko).
+# `/skill:setup-pstack` rewrites their `model:` / `thinking:` lines. Templates live in
+# .pi/skills/pstack-pi/setup-pstack/templates/agents/.
+#
+# Start: `pi-profile pstack/pstack`, then `/skill:setup-pstack` once, then `/skill:pstack-mode <goal + check>`.
+skillsEnable:
+  - skills/pstack-pi/architect
+  - skills/pstack-pi/arena
+  - skills/pstack-pi/automate-me
+  - skills/pstack-pi/benchmark-checklist
+  - skills/pstack-pi/blast-radius
+  - skills/pstack-pi/bro
+  - skills/pstack-pi/correct
+  - skills/pstack-pi/create-formal-verification-skill
+  - skills/pstack-pi/create-verification-skill
+  - skills/pstack-pi/figure-it-out
+  - skills/pstack-pi/how
+  - skills/pstack-pi/in-your-own-words
+  - skills/pstack-pi/interrogate
+  - skills/pstack-pi/ketchup
+  - skills/pstack-pi/ketchup-video
+  - skills/pstack-pi/maintain-formal-verification-skill
+  - skills/pstack-pi/maintain-verification-skill
+  - skills/pstack-pi/no-comments
+  - skills/pstack-pi/no-prose
+  - skills/pstack-pi/principle-attack-the-premise
+  - skills/pstack-pi/principle-boundary-discipline
+  - skills/pstack-pi/principle-build-the-lever
+  - skills/pstack-pi/principle-encode-lessons-in-structure
+  - skills/pstack-pi/principle-exhaust-the-design-space
+  - skills/pstack-pi/principle-experience-first
+  - skills/pstack-pi/principle-explain-the-number
+  - skills/pstack-pi/principle-fix-root-causes
+  - skills/pstack-pi/principle-foundational-thinking
+  - skills/pstack-pi/principle-guard-the-context-window
+  - skills/pstack-pi/principle-laziness-protocol
+  - skills/pstack-pi/principle-make-operations-idempotent
+  - skills/pstack-pi/principle-migrate-callers-then-delete-legacy-apis
+  - skills/pstack-pi/principle-minimize-reader-load
+  - skills/pstack-pi/principle-model-the-domain
+  - skills/pstack-pi/principle-never-block-on-the-human
+  - skills/pstack-pi/principle-outcome-oriented-execution
+  - skills/pstack-pi/principle-prove-it-works
+  - skills/pstack-pi/principle-redesign-from-first-principles
+  - skills/pstack-pi/principle-separate-before-serializing-shared-state
+  - skills/pstack-pi/principle-sequence-verifiable-units
+  - skills/pstack-pi/principle-subtract-before-you-add
+  - skills/pstack-pi/principle-test-behavior-not-implementation
+  - skills/pstack-pi/principle-type-system-discipline
+  - skills/pstack-pi/pstack-help
+  - skills/pstack-pi/pstack-mode
+  - skills/pstack-pi/recall
+  - skills/pstack-pi/reflect
+  - skills/pstack-pi/reframe
+  - skills/pstack-pi/setup-pstack
+  - skills/pstack-pi/sharpen
+  - skills/pstack-pi/show-me-your-work
+  - skills/pstack-pi/statechart
+  - skills/pstack-pi/swarm
+  - skills/pstack-pi/tdd
+  - skills/pstack-pi/teach
+  - skills/pstack-pi/technical-writing
+  - skills/pstack-pi/typescript-best-practices
+  - skills/pstack-pi/unslop
+  - skills/pstack-pi/why
+# The original Cursor copies stay in profiles.json alwaysSkills; exact paths drop them here
+# so `/skill:<name>` resolves to the pstack-pi copy.
+skillsDisable:
+  - .pi/skills/pstack/02-requirements-and-prompting/sharpen/SKILL.md
+  - .pi/skills/pstack/02-requirements-and-prompting/reframe/SKILL.md
+  - .pi/skills/pstack/02-requirements-and-prompting/in-your-own-words/SKILL.md
+  - .pi/skills/pstack/03-understanding-systems/how/SKILL.md
+  - .pi/skills/pstack/03-understanding-systems/teach/SKILL.md
+  - .pi/skills/pstack/03-understanding-systems/why/SKILL.md
+  - .pi/skills/pstack/04-context-and-recap/ketchup/SKILL.md
+  - .pi/skills/pstack/06-review-testing-and-performance/no-comments/SKILL.md
+  - .pi/skills/pstack/08-workflow-and-automation/correct/SKILL.md
+  - .pi/skills/pstack/08-workflow-and-automation/reflect/SKILL.md
+  - .pi/skills/pstack/09-writing-and-communication/bro/SKILL.md
+  - .pi/skills/pstack/09-writing-and-communication/technical-writing/SKILL.md
+  - .pi/skills/pstack/09-writing-and-communication/unslop/SKILL.md
+promptsDisable: ["*"]
+mcpServersEnable: []
+mcpServersDisable:
+  - exa
+  - chrome-devtools
+  - context-mode
+  - deepwiki
+extensionState:
+  # pstack-mode carries its own reply, autonomy, and verification rules; the generic
+  # guidelines would compete with them.
+  behavioralGuidelines:
+    enabled: false
+packagesEnable:
+  - npm:pi-subagents-lite
+  # `ask_user`: setup-pstack, automate-me, and interrogate ask structured questions.
+  - git:github.com/hiennguyen9874/pi-ask-user
+packagesDisable:
+  # Other subagent extensions register competing Agent/Task tools.
+  - npm:@gotgenes/pi-subagents
+  - npm:pi-subagents
+  - npm:pi-intercom
+  - npm:pi-prompt-template-model
+  # pstack expects direct tools (`Agent`, `ask_user`), not one exclusive ipython tool.
+  - git:github.com/hiennguyen9874/pi-ipython
+  - git:github.com/hiennguyen9874/pi-shake
+  - npm:pi-observational-memory
+extensionsDisable:
+  - builtin:codemode
+  - builtin:tool-search
+  - ./extensions/codemode-direct-write.ts
+  - ./extensions/disable-write-tool.ts
+  - ./extensions/disable-read-tool.ts
+  - ./extensions/disable-bash-tool.ts
+  - ./extensions/disable-edit-tools.ts

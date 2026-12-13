@@ -154,6 +154,7 @@ Các tùy chọn `loadToolsImplicitly`, `loadSkillsImplicitly` và `loadExtensio
 | `general-purpose.md` | Tác vụ chung | Ghi đè built-in, `include_system_prompt: true`. |
 | `Spec-Review.md` | Review độ khớp spec | Dùng codemode với các tool phục vụ đọc, `skills: false`. |
 | `Standards-Review.md` | Review chất lượng code | Dùng codemode với các tool phục vụ đọc, có khai báo skills. |
+| `pstack-*.md` | Agent type của pstack (`agent`, `worker`, `explorer`, `panel-1..3`) | Dùng trong profile `pstack/pstack`. `model:`/`thinking:` do `/skill:setup-pstack` ghi; bản gốc ở `.pi/skills/pstack-pi/setup-pstack/templates/agents/`. |
 
 Hai agent review khai báo `codemode` cùng các tool đọc để gọi lồng nhau. Để chỉ
 hiện codemode như tool trực tiếp, bật profile `advance/code-mode-only` (hoặc cấu hình
