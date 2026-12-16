@@ -161,9 +161,9 @@
       ]
     },
     "modelCalls": {
-      "enabled": false,
+      "enabled": true,
       "model": "openai/gpt-6.1-terra",
-      "thinking": "high",
+      "thinking": "xhigh",
       "maxPerCell": 100,
       "maxOutputTokens": 8192
     },
