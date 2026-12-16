@@ -1,8 +1,6 @@
 skillsEnable:
   - code-review
   - codebase-design
-  - ponytail
-  - ponytail-review
   - building-livekit-agents
   - debugging-livekit-agents
   - operating-livekit-agents

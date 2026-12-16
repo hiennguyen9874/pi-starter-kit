@@ -1,7 +1,6 @@
 skillsEnable:
   - tdd
   - codebase-design
-  - ponytail
 promptsDisable: ["*"]
 mcpServersEnable: []
 mcpServersDisable: ['*']

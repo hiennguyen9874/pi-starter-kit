@@ -3,8 +3,6 @@
 skillsEnable:
   - code-review
   - codebase-design
-  - ponytail
-  - ponytail-review
 promptsEnable:
   - fix
   - commit-after-review

@@ -2,7 +2,6 @@
 # See advance/ipython-only.yaml for conflict notes.
 skillsEnable:
   - tdd
-  - ponytail
   - handoff
   - show-me
   - i-have-adhd
