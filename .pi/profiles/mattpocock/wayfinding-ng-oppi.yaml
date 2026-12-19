@@ -1,0 +1,52 @@
+# oppi variant of wayfinding-ng.yaml: oppi overrides the system prompt (see advance/oppi.yaml).
+skillsEnable:
+  - skills/mattpocock/wayfinder
+  - skills/mattpocock/grilling
+  - skills/mattpocock/domain-modeling
+  - skills/mattpocock/prototype
+  - skills/mattpocock/research
+  - skills/mattpocock/to-spec
+  - skills/mattpocock/to-tickets
+promptsDisable:
+  - "*"
+mcpServersDisable:
+  - "*"
+  - exa
+  - chrome-devtools
+  - context-mode
+  - deepwiki
+extensionState:
+  behavioralGuidelines:
+    enabled: false
+    sections:
+      communicationAndToolUse: true
+      executionPolicy: true
+      evidenceDiscipline: true
+      changeScope: true
+      validation: true
+      finalResponse: true
+      planningDiscipline: true
+packagesEnable:
+  - git:github.com/huggingface/oppi
+  - git:github.com/hiennguyen9874/pi-ask-user
+  - npm:pi-subagents-lite
+packagesDisable:
+  - npm:pi-observational-memory
+  - npm:@gotgenes/pi-subagents
+  - npm:pi-subagents
+  - npm:pi-prompt-template-model
+  - npm:pi-intercom
+  - git:github.com/hiennguyen9874/pi-shake
+  - npm:@hiennguyen9874/pi-multi-edit
+  - git:github.com/hiennguyen9874/pi-grep-glob
+extensionsDisable:
+  - ./extensions/system-prompt-appender.ts
+  - ./extensions/disable-write-tool.ts
+  - ./extensions/disable-read-tool.ts
+  - ./extensions/disable-bash-tool.ts
+  - ./extensions/disable-edit-tools.ts
+  - ./extensions/disable-project-context.ts
+extra:
+  override:
+    extensionState:
+      piDocumentationEnabled: false
