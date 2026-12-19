@@ -21,6 +21,15 @@ If Pi and the profile loader's npm dependencies are already installed, you can a
 
 The launcher runs the repository's profile code before Pi starts, so use it only in a checkout you trust. It applies the profile before launching Pi, using a temporary view of `.pi` unless you opt into direct mode. No initial `/new` or `/reload` is needed. Use `/profile` as usual to switch within that process; do not pass Pi's `--profile` flag to the launcher.
 
+Pi keeps the `<model>` system-prompt section by default. To omit it for a profile, enable the `disable-model-section` extension in the profile YAML:
+
+```yaml
+extensionsEnable:
+  - ./extensions/disable-model-section.ts
+```
+
+To enable it for all profiles, remove the leading `-` from its entry in `.pi/settings.base.json`. The extension only changes the prompt sent to the provider; it does not change which model is used.
+
 ### Choose how `.pi` is isolated
 
 Set `PI_PROFILE_MODE` when starting the launcher:

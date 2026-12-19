@@ -48,7 +48,8 @@
     "-./extensions/disable-read-tool.ts",
     "./extensions/system-prompt-appender.ts",
     "./extensions/remove-pi-env-guideline.ts",
-    "./extensions/disable-om-recall-tool.ts"
+    "./extensions/disable-om-recall-tool.ts",
+    "-./extensions/disable-model-section.ts"
   ],
   "extensionState": {
     "piDocumentationEnabled": false,
