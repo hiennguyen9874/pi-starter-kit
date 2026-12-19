@@ -74,7 +74,10 @@ extensionsDisable:
   - ./extensions/codemode-direct-write.ts
   - ./extensions/enable-ls-tool.ts
   - ./extensions/permission-gate.ts
-extensionsEnable: []
+extensionsEnable:
+  # Drop <tools>/<rules>: ipython is the only tool and carries its own <ipython> section.
+  - ./extensions/disable-tools-section.ts
+  - ./extensions/disable-rules-section.ts
 skillsDisable:
   - skills/pstack/06-review-testing-and-performance/tdd
   - skills/pstack/03-understanding-systems/teach

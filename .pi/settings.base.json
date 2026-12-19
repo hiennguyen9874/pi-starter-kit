@@ -49,7 +49,9 @@
     "./extensions/system-prompt-appender.ts",
     "./extensions/remove-pi-env-guideline.ts",
     "./extensions/disable-om-recall-tool.ts",
-    "-./extensions/disable-model-section.ts"
+    "-./extensions/disable-model-section.ts",
+    "-./extensions/disable-tools-section.ts",
+    "-./extensions/disable-rules-section.ts"
   ],
   "extensionState": {
     "piDocumentationEnabled": false,
