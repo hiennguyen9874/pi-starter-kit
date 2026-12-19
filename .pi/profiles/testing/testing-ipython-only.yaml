@@ -61,5 +61,6 @@ extensionsEnable:
   # Drop <tools>/<rules>: ipython is the only tool and carries its own <ipython> section.
   - ./extensions/disable-tools-section.ts
   - ./extensions/disable-rules-section.ts
+  - ./extensions/rewrite-system-intro.ts
 # No extra.override: settings.json is rebuilt from settings.base.json, so no
 # `defaultTools: +codemode` / `codemode.mode` is carried over.

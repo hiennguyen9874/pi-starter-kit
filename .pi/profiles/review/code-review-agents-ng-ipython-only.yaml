@@ -52,3 +52,4 @@ extensionsEnable:
   # Drop <tools>/<rules>: ipython is the only tool and carries its own <ipython> section.
   - ./extensions/disable-tools-section.ts
   - ./extensions/disable-rules-section.ts
+  - ./extensions/rewrite-system-intro.ts
