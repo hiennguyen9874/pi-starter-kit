@@ -21,8 +21,8 @@ extensionState:
       planningDiscipline: true
 packagesEnable:
   - npm:@hiennguyen9874/pi-multi-edit
-  - npm:pi-observational-memory
 packagesDisable:
+  - npm:pi-observational-memory
   - git:github.com/hiennguyen9874/pi-ask-user
   - git:github.com/hiennguyen9874/pi-shake
 extensionsDisable:

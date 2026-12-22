@@ -27,5 +27,5 @@ extensionState:
       planningDiscipline: true
 packagesEnable:
   - git:github.com/hiennguyen9874/pi-ask-user
+packagesDisable:
   - npm:pi-observational-memory
-packagesDisable: []

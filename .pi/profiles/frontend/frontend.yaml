@@ -39,10 +39,10 @@ extensionState:
       finalResponse: true
       planningDiscipline: false
 packagesEnable:
-  - npm:pi-observational-memory
   - git:github.com/hiennguyen9874/pi-grep-glob
   - npm:@hiennguyen9874/pi-multi-edit
 packagesDisable:
+  - npm:pi-observational-memory
   - npm:pi-agent-browser-native
   - git:github.com/hiennguyen9874/pi-codex-image-gen
   - git:github.com/hiennguyen9874/pi-ask-user

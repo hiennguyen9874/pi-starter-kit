@@ -22,8 +22,8 @@ extensionState:
 packagesEnable:
   - npm:pi-subagents-lite
   - npm:@hiennguyen9874/pi-multi-edit
-  - npm:pi-observational-memory
 packagesDisable:
+  - npm:pi-observational-memory
   - npm:@gotgenes/pi-subagents
   - npm:pi-subagents
   - npm:pi-prompt-template-model

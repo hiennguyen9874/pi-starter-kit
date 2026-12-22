@@ -22,7 +22,7 @@ extensionState:
       validation: true
       finalResponse: true
       planningDiscipline: false
-packagesEnable:
-  - npm:pi-observational-memory
+packagesEnable: []
 packagesDisable:
+  - npm:pi-observational-memory
   - npm:pi-hermes-memory

@@ -109,7 +109,7 @@
     "agentMaxTurns": 16,
     "model": {
       "provider": "openai",
-      "id": "gpt-6-luna",
+      "id": "gpt-6.1-luna",
       "thinking": "high"
     },
     "showWorkerNotifications": true,
@@ -166,8 +166,8 @@
     },
     "modelCalls": {
       "enabled": true,
-      "model": "openai/gpt-6.1-terra",
-      "thinking": "xhigh",
+      "model": "anthropic/claude-sonnet-5-6",
+      "thinking": "high",
       "maxPerCell": 100,
       "maxOutputTokens": 8192
     },

@@ -29,9 +29,9 @@ extensionState:
       validationMinimal: true
       finalResponseMinimal: false
       planningDisciplineMinimal: false
-packagesEnable:
-  - npm:pi-observational-memory
+packagesEnable: []
 packagesDisable:
+  - npm:pi-observational-memory
   - npm:@gotgenes/pi-subagents
   - npm:pi-subagents-lite
   - npm:pi-subagents
