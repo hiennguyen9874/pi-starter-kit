@@ -148,7 +148,7 @@
     "commandLog": {
       "maxBytes": 33554432
     },
-    "piTools": {
+    "harnessTools": {
       "list": true,
       "search": true,
       "compact": true,
