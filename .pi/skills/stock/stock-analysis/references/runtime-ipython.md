@@ -1,12 +1,12 @@
 # Runtime ipython
 
-Đọc file này khi có tool `ipython`. Fetch dùng Python thuần, top-level `await`, bridge `pi` và `bash()`. Script fetch chạy **trong kernel** để nhận `pi`; compute chạy trong môi trường `uv` bên ngoài kernel.
+Đọc file này khi có tool `ipython`. Fetch dùng Python thuần, top-level `await`, bridge `harness` và `bash()` (có sẵn trong cell). Script fetch chạy **trong kernel** để nhận `harness`; compute chạy trong môi trường `uv` bên ngoài kernel.
 
 Ví dụ bắt đầu ở thư mục gốc repo. Nếu cwd khác, dùng đường dẫn tuyệt đối tới skill đã load. `workdir` tính từ cwd; giữ cùng một đường dẫn cho toàn bộ báo cáo.
 
 ## Fetch một mã
 
-Khởi tạo một lần trong kernel; dùng lại `client` cho fetch mã, retry và ngành proxy để chia sẻ ngân sách rate-limit. **Vòng đời bridge:** chạy mọi lời gọi `pi` bằng top-level `await` trong cell khởi tạo lời gọi, giữ cell sống tới khi hoàn tất. Task nền chạy qua ranh giới cell có thể lỗi `Bridged calls are only allowed while their originating Cell runs`; dùng cách gọi trực tiếp dưới đây cho mọi mã:
+Khởi tạo một lần trong kernel; dùng lại `client` cho fetch mã, retry và ngành proxy để chia sẻ ngân sách rate-limit. **Vòng đời bridge:** chạy mọi lời gọi `harness` bằng top-level `await` trong cell khởi tạo lời gọi, giữ cell sống tới khi hoàn tất. Task nền chạy qua ranh giới cell có thể lỗi `Bridged calls are only allowed while their originating Cell runs`; dùng cách gọi trực tiếp dưới đây cho mọi mã:
 
 ```python
 import sys
@@ -20,12 +20,12 @@ from fetch_stock import fetch_stock
 
 symbol = "HPG"
 workdir = (Path("stock-reports") / f"{symbol}-{date.today().isoformat()}").resolve()
-client = SStockClient(pi, per_min=25)
+client = SStockClient(harness, per_min=25)
 fetch_summary = await fetch_stock(client, symbol, workdir)
 print(fetch_summary)
 ```
 
-Chỉ sang compute khi `fetch_summary["failed"]` đã được xử lý theo bước 1 của SKILL.md. Client dùng `await pi.describe(name)` trước lần gọi đầu tiên, lưu mô tả trong `client.descriptions`, gọi `await pi.tool(name, args)`, chờ bằng `asyncio.sleep`. Bridge có thể trả chuỗi khi tool không khai báo output schema; `sstock_fetch.py` xử lý chuỗi JSON, MCP envelope (`structuredContent` hoặc `content[].text`) và lỗi `pi.ToolError.result`. Đọc schema/guidelines trước khi thêm lời gọi ngoài pipeline. Với lời gọi ad-hoc, tìm tên bằng `await pi.search("sstock <tool>")`, đọc `await pi.describe(name)` rồi mới `await pi.tool(name, args)`.
+Chỉ sang compute khi `fetch_summary["failed"]` đã được xử lý theo bước 1 của SKILL.md. Client dùng `await harness.api(name)` trước lần gọi đầu tiên, lưu mô tả trong `client.descriptions`, gọi `await harness.tools[name](args)` (args là một dict), chờ bằng `asyncio.sleep`. Bridge có thể trả chuỗi khi tool không khai báo output schema; `sstock_fetch.py` xử lý chuỗi JSON, MCP envelope (`structuredContent` hoặc `content[].text`) và lỗi `harness.ToolError` (`.result` có thể là `None`, khi đó dùng nội dung lỗi). `harness.api` không throw khi sai tên mà trả kết quả tìm kiếm; client báo `LookupError` trong trường hợp này, cần kiểm tra kết nối MCP sstock. Đọc schema/guidelines trước khi thêm lời gọi ngoài pipeline. Với lời gọi ad-hoc, tìm tên bằng `print(await harness.api({"query": "<việc cần làm>", "namespace": "mcp__sstock"}))`, đọc `print(await harness.api(name))` rồi mới `await harness.tools[name](args)`.
 
 Retry job cụ thể bằng cùng client, vẫn chờ trong cell gọi:
 
@@ -94,11 +94,10 @@ Runner kiểm tra đủ bảng, chỉ số và 9 PNG mới trước khi cập nh
 
 ## Look
 
-Phát PNG để xem bằng mắt, không chỉ in đường dẫn; tránh gộp cả 9 ảnh vào một cell vì output có thể bỏ ảnh:
+Phát PNG bằng `emit` (có sẵn trong cell, không cần import) để xem bằng mắt, không chỉ in đường dẫn; tránh gộp cả 9 ảnh vào một cell vì output có thể bỏ ảnh:
 
 ```python
 import base64
-from rlm.repl import emit
 
 chart_path = charts[0]  # lặp lại với từng chart sau khi ghi quan sát
 emit({"image/png": base64.b64encode(chart_path.read_bytes()).decode("ascii")})

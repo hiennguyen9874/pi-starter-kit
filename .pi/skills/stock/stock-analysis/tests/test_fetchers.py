@@ -38,19 +38,31 @@ class BridgeError(Exception):
         self.result = result
 
 
-class FakePi:
+class FakeTools:
+    def __init__(self, harness):
+        self.harness = harness
+
+    def __getitem__(self, name):
+        return lambda args: self.harness.invoke(name, args)
+
+
+class FakeHarness:
     def __init__(self, handler=None, structure="nonfinancial"):
         self.handler = handler
         self.structure = structure
         self.calls = []
         self.described = []
+        self.unknown = set()
+        self.tools = FakeTools(self)
 
-    async def describe(self, name):
+    async def api(self, name):
         self.described.append(name)
-        return {"name": name, "parameters": {"type": "object"}, "guidelines": [], "returns": {}}
+        if name in self.unknown:
+            return f'# no namespace or tool named "{name}"; best matches for it'
+        return f"async def harness.tools.{name}(): ..."
 
-    async def tool(self, name, args):
-        assert name in self.described, "describe must precede tool"
+    async def invoke(self, name, args):
+        assert name in self.described, "api must precede the tool call"
         tool = name.removeprefix("mcp__sstock__")
         self.calls.append((tool, args))
         if self.handler:
@@ -100,7 +112,7 @@ class DecodeTests(unittest.TestCase):
 
 class ClientTests(unittest.IsolatedAsyncioTestCase):
     async def test_describe_cached_and_shared_budget(self):
-        bridge = FakePi()
+        bridge = FakeHarness()
         client, clock = client_for(bridge, per_min=2)
         for _ in range(3):
             await client.call("get_company_tool", {"symbol": "HPG"})
@@ -118,12 +130,12 @@ class ClientTests(unittest.IsolatedAsyncioTestCase):
                         result = envelope({"message": "429 Thử lại sau 3 giây"}, True)
                         return BridgeError("rate limited", result) if thrown else result
                     return envelope({"ok": True})
-                client, clock = client_for(FakePi(handler))
+                client, clock = client_for(FakeHarness(handler))
                 self.assertFalse((await client.call("test", {}))["isError"])
                 self.assertEqual(clock.waits, [5])
 
     async def test_retry_exception_without_result_and_exhaustion(self):
-        bridge = FakePi(lambda *_: BridgeError("HTTP 429 Retry-After: 1"))
+        bridge = FakeHarness(lambda *_: BridgeError("HTTP 429 Retry-After: 1"))
         client, clock = client_for(bridge)
         result = await client.call("test", {})
         self.assertTrue(result["isError"])
@@ -134,16 +146,25 @@ class ClientTests(unittest.IsolatedAsyncioTestCase):
     async def test_permission_and_other_errors_are_not_retried(self):
         for response in [envelope({"message": "không có trong gói hiện tại"}, True),
                          BridgeError("network unavailable")]:
-            bridge = FakePi(lambda *_, response=response: response)
+            bridge = FakeHarness(lambda *_, response=response: response)
             client, clock = client_for(bridge)
             self.assertTrue((await client.call("test", {}))["isError"])
             self.assertEqual(len(bridge.calls), 1)
             self.assertEqual(clock.waits, [])
 
+    async def test_unknown_tool_is_a_setup_error(self):
+        bridge = FakeHarness()
+        bridge.unknown.add("mcp__sstock__get_company_tool")
+        client, _ = client_for(bridge)
+        with self.assertRaises(LookupError):
+            await client.call("get_company_tool", {"symbol": "HPG"})
+        self.assertEqual(bridge.calls, [])
+        self.assertEqual(client.descriptions, {})
+
     async def test_invalid_budget(self):
         for value in (0, 31, 1.5, True):
             with self.subTest(value=value), self.assertRaises(ValueError):
-                SStockClient(FakePi(), per_min=value)
+                SStockClient(FakeHarness(), per_min=value)
 
 
 class FetchTests(unittest.IsolatedAsyncioTestCase):
@@ -159,7 +180,7 @@ class FetchTests(unittest.IsolatedAsyncioTestCase):
         from sstock_lib import Work
         for structure, fa_tool in FA_TOOLS.items():
             with self.subTest(structure=structure):
-                bridge = FakePi(structure=structure)
+                bridge = FakeHarness(structure=structure)
                 client, _ = client_for(bridge)
                 summary = await fetch_stock(client, "hpg", self.work)
                 manifest = self.load("manifest.json")
@@ -184,7 +205,7 @@ class FetchTests(unittest.IsolatedAsyncioTestCase):
             "price": {"tool": "get_price_history", "ok": True},
             "fa_y": {"tool": "get_stock_fa_nonfinancial", "ok": False, "err": "previous error"},
         }}), encoding="utf-8")
-        bridge = FakePi()
+        bridge = FakeHarness()
         client, _ = client_for(bridge)
         summary = await fetch_stock(client, "HPG", self.work, only=["fa_q"])
         self.assertEqual([tool for tool, _ in bridge.calls],
@@ -202,7 +223,7 @@ class FetchTests(unittest.IsolatedAsyncioTestCase):
         ]
         for tool, response, job in cases:
             with self.subTest(tool=tool, response=response):
-                bridge = FakePi(lambda name, args: response if name == tool else None)
+                bridge = FakeHarness(lambda name, args: response if name == tool else None)
                 client, _ = client_for(bridge)
                 summary = await fetch_stock(client, "HPG", self.work, only=[])
                 self.assertTrue(any(item.startswith(job + ":") for item in summary["failed"]))
@@ -220,7 +241,7 @@ class FetchTests(unittest.IsolatedAsyncioTestCase):
             count += 1
             return envelope({"rows": list(reversed(first)) if count == 1 else second,
                              "note": "3-year plan window"})
-        bridge = FakePi(handler)
+        bridge = FakeHarness(handler)
         client, _ = client_for(bridge)
         summary = await fetch_stock(client, "HPG", self.work, only=["price"])
         price_calls = [args for tool, args in bridge.calls if tool == "get_price_history"]
@@ -238,7 +259,7 @@ class FetchTests(unittest.IsolatedAsyncioTestCase):
                 return None
             count += 1
             return envelope({"rows": page_rows()}) if count == 1 else envelope({"message": "offline"}, True)
-        client, _ = client_for(FakePi(handler))
+        client, _ = client_for(FakeHarness(handler))
         summary = await fetch_stock(client, "HPG", self.work, only=["price"])
         self.assertTrue(any(item.startswith("price:") for item in summary["failed"]))
         raw = self.load("raw/price.json")
@@ -249,18 +270,18 @@ class FetchTests(unittest.IsolatedAsyncioTestCase):
     async def test_empty_or_malformed_pages_are_reported(self):
         for payload in ({"rows": []}, {"oops": []}, {"rows": [{"date": "invalid"}]}):
             with self.subTest(payload=payload):
-                client, _ = client_for(FakePi(lambda tool, args: envelope(payload) if tool == "get_price_history" else None))
+                client, _ = client_for(FakeHarness(lambda tool, args: envelope(payload) if tool == "get_price_history" else None))
                 summary = await fetch_stock(client, "HPG", self.work, only=["price"])
                 self.assertTrue(self.load("raw/price.json")["isError"])
                 self.assertTrue(any(item.startswith("price:") for item in summary["failed"]))
 
     async def test_nonadvancing_page_is_reported(self):
-        client, _ = client_for(FakePi(lambda tool, args: envelope({"rows": page_rows()}) if tool == "get_price_history" else None))
+        client, _ = client_for(FakeHarness(lambda tool, args: envelope({"rows": page_rows()}) if tool == "get_price_history" else None))
         summary = await fetch_stock(client, "HPG", self.work, only=["price"])
         self.assertTrue(any("did not move backwards" in item for item in summary["failed"]))
 
     async def test_invalid_inputs_make_no_calls(self):
-        bridge = FakePi()
+        bridge = FakeHarness()
         client, _ = client_for(bridge)
         for symbol, kwargs in [("TOOLONG", {}), ("HPG", {"price_years": 0}),
                                ("HPG", {"only": ["typo"]}), ("HPG", {"only": "fa_q"})]:
@@ -271,14 +292,14 @@ class FetchTests(unittest.IsolatedAsyncioTestCase):
     async def test_workdir_symbol_mismatch(self):
         self.work.mkdir()
         (self.work / "manifest.json").write_text('{"symbol":"REE"}')
-        bridge = FakePi()
+        bridge = FakeHarness()
         client, _ = client_for(bridge)
         with self.assertRaises(ValueError):
             await fetch_stock(client, "HPG", self.work)
         self.assertEqual(bridge.calls, [])
 
     async def test_proxy_schema_dedup_and_failure_summary(self):
-        bridge = FakePi(lambda tool, args: envelope({"message": "denied"}, True) if tool == "get_sector_fa" else None)
+        bridge = FakeHarness(lambda tool, args: envelope({"message": "denied"}, True) if tool == "get_sector_fa" else None)
         client, _ = client_for(bridge)
         summary = await fetch_proxy(client, self.work, [13, "26", 13])
         self.assertEqual(len(bridge.calls), 8)
@@ -291,7 +312,7 @@ class FetchTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(raw["fa"]["args"]["sector"], str(sid))
 
     async def test_invalid_proxy_ids(self):
-        bridge = FakePi()
+        bridge = FakeHarness()
         client, _ = client_for(bridge)
         for ids in ([], [0], [-1]):
             with self.subTest(ids=ids), self.assertRaises(ValueError):

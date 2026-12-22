@@ -1,6 +1,6 @@
 """Standard-library sstock client for the persistent ipython kernel.
 
-Inject the kernel's pi bridge: client = SStockClient(pi). Reuse that client for
+Inject the kernel's harness bridge: client = SStockClient(harness). Reuse that client for
 stock, proxy and retry fetches so they share a rolling rate budget.
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ def write_json(path: Path, value):
 
 
 def decode_result(result):
-    """Accept MCP envelopes (including structuredContent) or pi's text return."""
+    """Accept MCP envelopes (including structuredContent) or the bridge's text return."""
     if isinstance(result, str):
         try:
             result = json.loads(result)
@@ -49,10 +49,10 @@ def error_text(data):
 
 
 class SStockClient:
-    def __init__(self, pi, per_min=25, *, sleep=asyncio.sleep, clock=time.monotonic):
+    def __init__(self, harness, per_min=25, *, sleep=asyncio.sleep, clock=time.monotonic):
         if isinstance(per_min, bool) or not isinstance(per_min, int) or not 1 <= per_min <= 30:
             raise ValueError("per_min must be an integer between 1 and 30")
-        self.pi = pi
+        self.harness = harness
         self.per_min = per_min
         self.sleep = sleep
         self.clock = clock
@@ -74,11 +74,15 @@ class SStockClient:
         # Inspect each tool before its first invocation; failures here are setup
         # errors and should stop the fetch rather than masquerade as missing data.
         if name not in self.descriptions:
-            self.descriptions[name] = await self.pi.describe(name)
+            contract = str(await self.harness.api(name))
+            # api() answers an unknown name with search results instead of raising.
+            if f'no namespace or tool named "{name}"' in contract:
+                raise LookupError(f"{name} is not available; is the sstock MCP server connected?")
+            self.descriptions[name] = contract
         for attempt in range(5):
             await self.throttle()
             try:
-                is_error, data = decode_result(await self.pi.tool(name, args))
+                is_error, data = decode_result(await self.harness.tools[name](args))
             except Exception as exc:
                 result = getattr(exc, "result", None)
                 _, data = decode_result(result) if result is not None else (True, {"_raw": str(exc)})
