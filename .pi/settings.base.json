@@ -48,12 +48,20 @@
     "-./extensions/disable-read-tool.ts",
     "./extensions/system-prompt-appender.ts",
     "./extensions/remove-pi-env-guideline.ts",
-    "./extensions/disable-om-recall-tool.ts",
+    "-./extensions/disable-om-recall-tool.ts",
+    "./extensions/context-limit.ts",
+    "./extensions/rewrite-system-intro.ts",
+    "./extensions/sleep.ts",
     "-./extensions/disable-model-section.ts",
     "-./extensions/disable-tools-section.ts",
     "-./extensions/disable-rules-section.ts"
   ],
   "extensionState": {
+    "contextLimits": {
+      "anthropic/claude-opus-5-6": 400000,
+      "anthropic/claude-sonnet-5-6": 400000,
+      "anthropic/claude-haiku-5-5": 400000
+    },
     "piDocumentationEnabled": false,
     "systemPromptAppenderEnabled": true,
     "systemPromptAppenderPromptPath": "system-prompt.md",
@@ -165,14 +173,14 @@
       ]
     },
     "modelCalls": {
-      "enabled": true,
+      "enabled": false,
       "model": "anthropic/claude-sonnet-5-6",
       "thinking": "high",
       "maxPerCell": 100,
       "maxOutputTokens": 8192
     },
     "contextManagement": {
-      "enabled": true,
+      "enabled": false,
       "noticeThreshold": 0.75,
       "collapse": true,
       "list": true,
