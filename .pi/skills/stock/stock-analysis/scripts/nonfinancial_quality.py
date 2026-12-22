@@ -4,6 +4,38 @@ import math
 import pandas as pd
 
 
+def one_off_flags(frames, period):
+    """Quarters inside the TTM window whose net financial/other profit breaks from its own history.
+
+    Flags need 10% of |TTM pre-tax profit| (catches HPG 2026Q1, 14%) and 3x the usual dispersion; a similar spike in the same quarter
+    a year earlier reads as seasonal. A flag starts a disclosure check, it does not prove a one-off.
+    """
+    idx = pd.period_range(end=pd.Period(period, freq="Q"), periods=9, freq="Q").astype(str)
+    ebitda, ps = frames.get("ebitda"), frames.get("profitStructure")
+    if ebitda is None or "ebt" not in ebitda or ps is None:
+        return []
+    ebt = ebitda["ebt"].reindex(idx).iloc[-4:]
+    if ebt.isna().any() or not ebt.sum():
+        return []
+    base, out = abs(ebt.sum()), []
+    for key, label in (("financialProfit", "Lãi tài chính ròng"), ("otherProfit", "Lợi nhuận khác")):
+        if key not in ps:
+            continue
+        s = ps[key].reindex(idx)
+        for q in idx[-4:]:
+            rest = s.drop(q).dropna()
+            if pd.isna(s[q]) or len(rest) < 6:
+                continue
+            med = rest.median()
+            excess, spread = s[q] - med, (rest - med).abs().median()
+            prior = s.get(str(pd.Period(q, freq="Q") - 4))
+            seasonal = prior is not None and pd.notna(prior) and (prior - med) * excess > 0 and abs(prior - med) >= 0.5 * abs(excess)
+            if abs(excess) >= 0.1 * base and abs(excess) > 3 * spread and not seasonal:
+                out.append({"period": q, "series": key, "label": label, "value": float(s[q]), "median": float(med),
+                            "excess": float(excess), "shareOfEbtTTMPct": float(100 * excess / base)})
+    return out
+
+
 def cash_and_earnings(frames, period):
     """Missing quarters/values stay missing; no zero-fill or vendor TTM substitution."""
     end = pd.Period(period, freq="Q")

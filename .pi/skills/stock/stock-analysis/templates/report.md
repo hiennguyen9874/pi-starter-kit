@@ -42,7 +42,7 @@
 ![flow](charts/03_money_flow.png)
 
 ## 7. So sánh cùng ngành
-<!-- bảng các mã cùng ngành (tables.md) + nhận xét: mã dẫn dắt hay đi sau, vì sao -->
+<!-- bảng các mã cùng ngành kèm P/E, P/B, ROE (tables.md) + nhận xét: mã dẫn dắt hay đi sau, vì sao -->
 ![rrg](charts/08_rrg.png)
 
 ## 8. Scorecard

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import calendar
 import json
+import math
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -19,10 +20,19 @@ FA_TOOLS = {
 PAGED = {"price": "get_price_history", "vnindex": "get_price_history", "active_flow": "get_active_flow"}
 JOB_NAMES = {
     "company", "sector_companies", "fa_q", "fa_y", "valuation_1m", "valuation_1d",
-    *PAGED, "power_rs6", "power_rs3", "stock_rrg", "peers_rrg", "elite_diag",
+    *PAGED, "power_rs6", "power_rs3", "stock_rrg", "peers_rrg", "peers_val", "elite_diag",
     "elite_sector", "sector_rrg", "sector_fa", "sector_val_all", "sector_val_hist",
     "market_state", "market_sentiment", "money_diffusion", "market_val",
 }
+
+
+def nearest_peers(symbol, companies, tracked, n=6):
+    """Closest market caps among RRG-tracked codes (skips illiquid names); all codes if tracking data is missing."""
+    caps = {c["code"]: c.get("marketCap") for c in companies if c.get("code")}
+    pool = [code for code, cap in caps.items() if code != symbol and cap and cap > 0 and (not tracked or code in tracked)]
+    own = caps.get(symbol)
+    key = (lambda code: abs(math.log(caps[code] / own))) if own and own > 0 else (lambda code: -caps[code])
+    return sorted(pool, key=key)[:n]
 
 
 def months_before(day, months):
@@ -178,4 +188,20 @@ async def fetch_stock(client, symbol, out_dir, *, price_years=3, only=None):
     ]
     for name, tool, args in specs:
         await job(name, tool, args)
+    if selected is None or "peers_val" in selected:
+        rrg_file = out / "raw" / "peers_rrg.json"
+        rrg = json.loads(rrg_file.read_text(encoding="utf-8")).get("data") if rrg_file.exists() else None
+        tracked = {s.get("symbol") for s in rrg.get("stocks") or []} if isinstance(rrg, dict) else set()
+        peers, errors = [], []
+        for code in nearest_peers(symbol, sector["data"].get("companies") or [], tracked):
+            result = await client.call("get_stock_valuation", {"symbol": code, "resolution": "1M", "charts": ["pb"]})
+            snap = result["data"].get("snapshot") if isinstance(result["data"], dict) else None
+            if result["isError"] or not isinstance(snap, dict):
+                errors.append(code)
+                peers.append({"symbol": code, "err": error_text(result["data"])[:200]})
+            else:
+                peers.append({"symbol": code, **{k: snap.get(k) for k in ("pe", "pb", "roe")}})
+        details = {"ok": False, "err": "no valuation for " + ", ".join(errors)} if errors else {}
+        save("peers_val", {"tool": "get_stock_valuation", "args": {"symbols": [p["symbol"] for p in peers]},
+                           "isError": False, "data": {"peers": peers}}, **details)
     return summary()

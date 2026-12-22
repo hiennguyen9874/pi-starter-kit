@@ -13,11 +13,11 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).parent))
-from sstock_lib import (BIL, Work, atr, axis_series, benchmark_prices, bogus_annual_ttm, clean, complete_window_sum, fa_frames, fa_series, flow_frame, fmt,
+from sstock_lib import (BIL, Work, atr, axis_series, bounded_window_sum, benchmark_prices, bogus_annual_ttm, clean, complete_window_sum, fa_frames, fa_series, flow_frame, fmt,
                         fmt_signed, macd, max_drawdown, pct_change, percentile_of, price_frame, ret, rsi, sma,
                         valuation_at_close, valuation_series, ytd)
 
-from nonfinancial_quality import cash_and_earnings
+from nonfinancial_quality import cash_and_earnings, one_off_flags
 from cashflow_checks import LABELS as CASH_LABELS, evidence_bridge, fiscal_crosscheck, reconcile_cash
 from cross_checks import book_basis_check, sector_fundamentals
 
@@ -168,6 +168,13 @@ def derived_fa(frames, structure):
             d["netDebt"] = nd.iloc[-1]
             if eq is not None:
                 d["netDebtToEquityPct"] = (nd / eq.where(eq > 0) * 100).iloc[-1]
+        # cashBank can also hold term deposits and loans receivable (NLG 2026Q3: 929 tỷ lent to related parties), so
+        # keep a floor that counts only cash and equivalents.
+        cce = get("cashEndOfPeriod", "cashFlow")
+        if debt is not None and cce is not None and pd.notna(cce.get(debt.index[-1])):
+            d["netDebtCashOnly"] = debt.iloc[-1] - cce[debt.index[-1]]
+            if eq is not None and eq.iloc[-1] > 0:
+                d["netDebtCashOnlyToEquityPct"] = d["netDebtCashOnly"] / eq.iloc[-1] * 100
         if eq is not None:
             d["equityApprox"] = eq.iloc[-1]
         if frames:
@@ -355,8 +362,27 @@ def balance_sheet_events(frames, n=8, actions=None, structure="nonfinancial"):
                         break
             ev.append(msg)
     if structure == "nonfinancial":  # bank_events already carries the minority lines
-        ev += minority_events(frames)
+        ev += minority_events(frames) + deconsolidation_events(frames)
     return sorted(ev)  # "YYYYQn: ..." sorts chronologically
+
+
+def deconsolidation_events(frames, n=8):
+    """Minority interest and inventory drop while long-term investments jump: screening clue for lost control of a
+    subsidiary (NLG 2025Q4: Izumi 65% -> 50%). Growth and turnover ratios then compare different scopes for 4 quarters."""
+    mi, inv, fi, ta = (fa_series(frames, k, c) for k, c in (("minorityInterest", "capital"), ("inventory", "asset"),
+                                                            ("finInvest", "asset"), ("totalAssets", "asset")))
+    if any(s is None for s in (mi, inv, fi, ta)):
+        return []
+    ev = []
+    for per, prev in zip(mi.index[-n:], mi.index[-n - 1:-1]) if len(mi) > n else zip(mi.index[1:], mi.index[:-1]):
+        a = [s.get(p) for s in (mi, inv, fi, ta) for p in (prev, per)]
+        if any(v is None or pd.isna(v) for v in a) or min(a[0], a[2], a[6]) <= 0:
+            continue
+        if a[1] <= 0.7 * a[0] and a[3] <= 0.8 * a[2] and a[5] - a[4] >= 0.05 * a[6]:
+            ev.append(f"{per}: giả thuyết ngừng hợp nhất công ty con (CĐ thiểu số {a[1] - a[0]:+,.0f}, tồn kho {a[3] - a[2]:+,.0f}, "
+                      f"đầu tư TC {a[5] - a[4]:+,.0f} tỷ); xác nhận ở thuyết minh thay đổi sở hữu. Nếu đúng, YoY và số ngày tồn kho "
+                      "của 4 quý kể từ mốc này khác phạm vi hợp nhất")
+    return ev
 
 
 def minority_events(frames, n=8):
@@ -381,7 +407,7 @@ def cash_gap_event(frames, investing_ttm, investing_source):
     if gap < 0.3 * cb.iloc[-1] or gap < 0.05 * ta.iloc[-1]:
         return []
     msg = (f"{per}: cashBank {cb.iloc[-1]:,.0f} vs tiền cuối kỳ LCTT {ce.iloc[-1]:,.0f} tỷ → chênh ~{gap:,.0f} tỷ, "
-           "có thể gồm tiền gửi có kỳ hạn/đầu tư ngắn hạn; đối chiếu thuyết minh")
+           "có thể gồm tiền gửi có kỳ hạn, đầu tư ngắn hạn và khoản cho vay; đối chiếu thuyết minh")
     fixed = [s for s in (g("fixedAssets", "asset"), g("constructionWip", "asset")) if s is not None]
     if fixed and all(len(s) >= 5 and np.isfinite(s.iloc[[-5, -1]]).all() for s in fixed):
         dfix = sum(s.iloc[-1] - s.iloc[-5] for s in fixed)
@@ -610,6 +636,9 @@ def main(workdir, output_dir=None):
                 P["benchmarkWindows"]["ytd"] = {"from": str(prev.index[-1].date()), "to": P["date"]}
         w = c.iloc[-252:]
         P["high_52w"], P["low_52w"] = float(w.max()), float(w.min())
+        P["low_all"], P["low_all_date"], P["history_from"] = float(c.min()), str(c.idxmin().date()), str(c.index[0].date())
+        if {"high", "low"} <= set(px) and pd.notna(last["low"]) and last["close"]:
+            P["session_low"], P["session_high"] = (float(last[k] * last["adjClose"] / last["close"]) for k in ("low", "high"))
         P["from_high_pct"] = (c.iloc[-1] / w.max() - 1) * 100
         P["from_low_pct"] = (c.iloc[-1] / w.min() - 1) * 100
         for n in (20, 50, 100, 200):
@@ -654,6 +683,8 @@ def main(workdir, output_dir=None):
             nf = px["netForeignValue"] / BIL
             for n in (5, 20, 60, 250):
                 F[f"foreign_net_{n}_bil"] = complete_window_sum(nf, n)
+                if F[f"foreign_net_{n}_bil"] is None:
+                    F[f"foreign_partial_{n}"] = bounded_window_sum(nf, px["totalValue"] / BIL, n)
             if np.isfinite(nf.iloc[-1]):
                 streak, sign = 0, np.sign(nf.iloc[-1])
                 for v in nf.iloc[::-1]:
@@ -743,6 +774,8 @@ def main(workdir, output_dir=None):
         FA["kpi"] = kpi_block(fq, structure)
         FA["derived"] = derived_fa(fq, structure)
         FA["ytd"] = ytd_cumulative(fq, structure)
+        if structure == "nonfinancial":
+            FA["one_offs"] = one_off_flags(fq, FA["latest_period"])
         if structure in ("nonfinancial", "bank", "securities"):  # bank/securities: only the capital lines can fire
             FA["bs_events"] = balance_sheet_events(fq, actions=P.get("corporate_actions"), structure=structure)
             if structure == "nonfinancial":
@@ -866,12 +899,16 @@ def main(workdir, output_dir=None):
     caps = {c["code"]: c.get("marketCap") for c in (W.load("sector_companies") or {}).get("companies", [])}
     if M["price"].get("marketCapBil") is None and caps.get(sym):  # price rows can carry marketCap = null (seen: IDC)
         M["price"]["marketCapBil"], M["price"]["marketCapSource"] = caps[sym], "sector_companies"
+    pv = {p["symbol"]: p for p in (W.load("peers_val") or {}).get("peers", []) if not p.get("err")}
+    if M["valuation"].get("snapshot"):
+        pv[sym] = M["valuation"]["snapshot"]  # same vendor snapshot basis as the peers
     pr = []
     for s in peers:
         pr.append({"symbol": s["symbol"], "exchange": s.get("exchange"), "marketCapBil": caps.get(s["symbol"]),
                    "rs3": s.get("rs3"), "rs6": s.get("rs6"), "quadrant": s.get("quadrant"), "vcr": s.get("vcr"),
                    "amfi": s.get("amfi"), "gtgdAvg20_bil": (s.get("gtgdAvg20") or 0) / BIL,
-                   "changePct": s.get("changePct"), "inElite": s.get("inElite")})
+                   "changePct": s.get("changePct"), "inElite": s.get("inElite"),
+                   **{k: (pv.get(s["symbol"]) or {}).get(k) for k in ("pe", "pb", "roe")}})
     M["peers"] = sorted(pr, key=lambda r: -(r["marketCapBil"] or 0))
     if pr:
         rk = sorted(pr, key=lambda r: -(r["rs3"] or 0))
@@ -915,7 +952,7 @@ def main(workdir, output_dir=None):
 
 # ---------------- scorecard ----------------
 def scorecard(M):
-    """Rule-based scorecard. Each check gives -1/0/+1; group score clipped to [-2, +2]. Rules: references/scorecard.md"""
+    """Rule-based scorecard. Each check gives -1/0/+1; group score clipped to [-2, +2]. Rules: references/analysis-framework.md §8"""
     P, F, R, V, FA, MK, E = M["price"], M["flows"], M["rs"], M["valuation"], M["fa"], M["market"], M["elite"]
     groups = []
 
@@ -951,10 +988,13 @@ def scorecard(M):
         ck("RS6 (Sức mạnh trung hạn)", R.get("rs6"), tri(R.get("rs6"), 70, 30), "+1 ≥70 / -1 ≤30"),
         ck("RS3 thay đổi 5 phiên", R.get("rs3D5"), tri(R.get("rs3D5"), 5, -5), "+1 ≥+5 / -1 ≤-5"),
     ])
+    fn20, part = F.get("foreign_net_20_bil"), F.get("foreign_partial_20") or {}
+    if fn20 is None and part.get("signCertain"):  # missing sessions cannot flip the sign
+        fn20 = part["sum"]
     g("Dòng tiền", [
         ck("VCR", R.get("vcr"), tri(R.get("vcr"), 1.0, 0.8), "+1 ≥1.0 / -1 <0.8"),
         ck("AMFI", R.get("amfi"), tri(R.get("amfi"), 0.05, -0.05), "+1 >0.05 / -1 <-0.05"),
-        ck("Khối ngoại ròng 20 phiên (tỷ)", F.get("foreign_net_20_bil"), tri(F.get("foreign_net_20_bil"), 1e-9, -1e-9), "+1 mua ròng / -1 bán ròng"),
+        ck("Khối ngoại ròng 20 phiên (tỷ)", fn20, tri(fn20, 1e-9, -1e-9), "+1 mua ròng / -1 bán ròng"),
         ck("Mua-bán chủ động 20 phiên (tỷ)", F.get("active_net_20_bil"), tri(F.get("active_net_20_bil"), 1e-9, -1e-9), "+1 >0 / -1 <0"),
         ck("Phân kỳ giảm AMFI (bear20)", R.get("bear20Active"), -1 if R.get("bear20Active") else 0, "-1 nếu đang active"),
     ])
@@ -1059,6 +1099,7 @@ def tables_md(M):
           f"| Giá đóng cửa (nghìn đ) | {fmt(P.get('close'), 2)} ({fmt_signed(P.get('changePct'), 2)}) |",
           f"| Vốn hóa (tỷ) | {fmt(P.get('marketCapBil'), 0)}{' (nguồn: sector_companies)' if P.get('marketCapSource') else ''} |",
           f"| Đỉnh / đáy 52 tuần | {fmt(P.get('high_52w'), 2)} / {fmt(P.get('low_52w'), 2)} (cách đỉnh {fmt_signed(P.get('from_high_pct'))}) |",
+          f"| Đáy đóng cửa toàn chuỗi (từ {P.get('history_from')}) | {fmt(P.get('low_all'), 2)} ngày {P.get('low_all_date')} · thấp/cao trong phiên chốt {fmt(P.get('session_low'), 2)} / {fmt(P.get('session_high'), 2)} |",
           f"| MA20 / MA50 / MA200 | {fmt(P.get('ma20'), 2)} / {fmt(P.get('ma50'), 2)} / {fmt(P.get('ma200'), 2)} |",
           f"| RSI14 · MACD hist | {fmt(P.get('rsi14'))} · {fmt(P.get('macd_hist'), 3)} |",
           f"| ATR14 % · Biến động năm % · Beta 1Y | {fmt(P.get('atr14_pct'))} · {fmt(P.get('vol_annual_pct'))} · {fmt(P.get('beta_1y'), 2)} |",
@@ -1090,9 +1131,17 @@ def tables_md(M):
     else:
         L += ["", "> ⚠️ Không đủ 253 điểm chung đến phiên chốt để so lợi suất 1N với VNINDEX."]
     L += ["", "## Dòng tiền (tỷ đồng)", "| Cửa sổ | Khối ngoại ròng | Tự doanh ròng | Chủ động ròng | Tỷ lệ chủ động |", "|---|---|---|---|---|"]
+    parts = {n: p for n in (5, 20, 60, 250) if (p := F.get(f"foreign_partial_{n}")) and p["signCertain"]}
+    unsure = [n for n in (5, 20, 60, 250) if F.get(f"foreign_partial_{n}") and n not in parts]
     for n in (5, 20, 60, 250):
-        L.append(f"| {n} phiên | {fmt_signed(F.get(f'foreign_net_{n}_bil'),1,'')} | {fmt_signed(F.get(f'proprietary_net_{n}_bil'),1,'')} | "
+        fn = f"{fmt_signed(parts[n]['sum'], 1, '')}*" if n in parts else fmt_signed(F.get(f"foreign_net_{n}_bil"), 1, "")
+        L.append(f"| {n} phiên | {fn} | {fmt_signed(F.get(f'proprietary_net_{n}_bil'),1,'')} | "
                  f"{fmt_signed(F.get(f'active_net_{n}_bil'),1,'')} | {fmt_signed(F.get(f'active_ratio_{n}'),3,'')} |")
+    if parts:
+        L += ["", "\\* Tổng các phiên có số liệu khối ngoại; phiên thiếu: " + "; ".join(
+            f"{n}p thiếu {p['missing']}, sai số tối đa ±{fmt(p['bound'])} tỷ (không đủ đổi dấu)" for n, p in parts.items()) + "."]
+    if unsure:
+        L += ["", "Khối ngoại để trống ở cửa sổ " + ", ".join(f"{n}p" for n in unsure) + ": phiên thiếu số đủ lớn để đổi dấu."]
     L += [f"\nChuỗi khối ngoại: {fmt(F.get('foreign_streak_days'), 0)} phiên liên tiếp (dương = mua ròng).", "",
           "## Sức mạnh tương đối & smart-money", "| Chỉ tiêu | Giá trị |", "|---|---|",
           f"| RS3 / RS6 (0-100) | {fmt(R.get('rs3'))} / {fmt(R.get('rs6'))} (Δ5 phiên: {fmt_signed(R.get('rs3D5'),1,'')} / {fmt_signed(R.get('rs6D5'),1,'')}) |",
@@ -1166,6 +1215,13 @@ def tables_md(M):
                     source_label = {"company_ytd": " · BCTC gốc", "sstock_quarterly": " · SSTOCK quý"}.get(source, "")
                     L.append(f"| {label}{source_label} | {fmt(d.get(key), 2)} | {comp} |")
             if meta["structure"] == "nonfinancial":
+                nd, ndc = d.get("netDebt"), d.get("netDebtCashOnly")
+                if nd is not None and ndc is not None and nd < 0 < ndc:
+                    L += ["", f"> ⚠️ Tiền ròng phụ thuộc định nghĩa: {fmt(-nd, 0)} tỷ theo cashBank, nhưng nợ ròng {fmt(ndc, 0)} tỷ nếu chỉ tính tiền và "
+                          "tương đương tiền. Bóc tiền gửi, khoản cho vay và tiền bị hạn chế từ thuyết minh trước khi gọi là tiền ròng."]
+                for o in FA.get("one_offs") or []:
+                    L += ["", f"> ⚠️ {o['label']} {o['period']} {fmt_signed(o['value'], 0, '')} tỷ so trung vị {fmt_signed(o['median'], 0, '')} "
+                          f"(chênh = {fmt_signed(o['shareOfEbtTTMPct'], 0)} LNTT 4 quý): nghi khoản không lặp lại còn trong EPS/P/E. Chuẩn hóa theo references/nonfinancial-quality.md."]
                 if (d.get("ocfToNetProfitTTM") is not None and d["ocfToNetProfitTTM"] <= 0.3
                         and (d.get("netProfitTTMYoYPct") or 0) > 0):
                     L += ["", "> ⚠️ LNST 4 quý tăng nhưng CFO/LNST ≤0,3x; đối chiếu tồn kho, phải thu và cùng kỳ. CFO + LCTT đầu tư không phải FCF."]
@@ -1218,16 +1274,24 @@ def tables_md(M):
         ip = V.get("implied_price") or {}
         if ip:
             L.append("Giá tham chiếu (nghìn đ): " + " · ".join(f"{k}={fmt(v, 2)}" for k, v in ip.items()))
+        roe_now = next((k.get("value") for k in FA.get("kpi", []) if k.get("series") == "roeTTMPct" and not k.get("suspect")), None)
+        hist = [v for v in ((FA.get("annual") or {}).get("rows") or {}).get("roePct", []) if v is not None]
+        if (roe_now is not None and len(hist) >= 5 and pb.get("pctile10y") is not None and pb["pctile10y"] <= 20
+                and roe_now < 0.7 * float(np.median(hist))):
+            L.append(f"\n> ⚠️ P/B thấp đi cùng ROE thấp: ROE TTM {fmt(roe_now)}% so trung vị năm {fmt(float(np.median(hist)))}%. Điểm +1 của P/B và giá tham chiếu "
+                     "at_pb_* giả định ROE hồi về mức cũ; nêu điều kiện hồi phục ROE hoặc không dùng chúng.")
     else:
         L += ["", "## Định giá", "> ⚠️ Không có nguồn định giá cổ phiếu (valuation_1d / valuation_1m)."]
     if M["peers"]:
-        L += ["", "## So sánh cùng ngành (mã được RRG theo dõi)", "| Mã | Sàn | Vốn hóa (tỷ) | RS3 | RS6 | Góc | VCR | AMFI | GTGD20 (tỷ) |", "|---|---|---|---|---|---|---|---|---|"]
+        L += ["", "## So sánh cùng ngành (mã được RRG theo dõi)", "| Mã | Sàn | Vốn hóa (tỷ) | RS3 | RS6 | Góc | VCR | AMFI | GTGD20 (tỷ) | P/E | P/B | ROE % |", "|---|---|---|---|---|---|---|---|---|---|---|---|"]
         shown = M["peers"][:12]
         if not any(p["symbol"] == meta["symbol"] for p in shown):  # small caps fall below the top-12 cut (CTS rank 15)
-            shown += [p for p in M["peers"] if p["symbol"] == meta["symbol"]]
+            shown = shown + [p for p in M["peers"] if p["symbol"] == meta["symbol"]]
+        shown = shown + [p for p in M["peers"] if p.get("pb") is not None and p not in shown]
         for p in shown:
             b = "**" if p["symbol"] == meta["symbol"] else ""
-            L.append(f"| {b}{p['symbol']}{b} | {p['exchange']} | {fmt(p['marketCapBil'],0)} | {fmt(p['rs3'],0)} | {fmt(p['rs6'],0)} | {p['quadrant']} | {fmt(p['vcr'],2)} | {fmt(p['amfi'],3)} | {fmt(p['gtgdAvg20_bil'],1)} |")
+            L.append(f"| {b}{p['symbol']}{b} | {p['exchange']} | {fmt(p['marketCapBil'],0)} | {fmt(p['rs3'],0)} | {fmt(p['rs6'],0)} | {p['quadrant']} | {fmt(p['vcr'],2)} | {fmt(p['amfi'],3)} | {fmt(p['gtgdAvg20_bil'],1)} | {fmt(p.get('pe'),1)} | {fmt(p.get('pb'),2)} | {fmt(p.get('roe'),1)} |")
+        L += ["", "P/E, P/B, ROE lấy từ snapshot nguồn cho các mã vốn hóa gần nhất (không xác nhận mốc phiên); — là chưa lấy hoặc nguồn trống."]
     sr = S.get("rrg")
     if sr:
         L += ["", "## Ngành", f"RRG ngành {sr['sectorName']}: {sr['quadrant']} · RS3 {fmt(sr['rs3'])} (hạng {fmt(sr['rank_rs3'],0)}/{sr['n_sectors']}) · RS6 {fmt(sr['rs6'])} (hạng {fmt(sr['rank_rs6'],0)}) · VCR {fmt(sr['vcr'],2)} · độ rộng >MA50 {fmt(sr['breadthPct'])}% · cảnh báo {sr['warning']}"]

@@ -30,12 +30,13 @@ Theo mục **Compute** của runtime. Đặt `WORKDIR` thành thư mục đã fe
    - **Ngân hàng** (`bank`): [khung ngân hàng](references/banking.md), [kiểm chứng ngân hàng](references/banking-checks.md) và [đối chiếu](references/data-reconciliation.md) — chất lượng tài sản, dự phòng, tài trợ, quyền.
    - **Chứng khoán** (`securities`): [mảng lợi nhuận, margin, vốn và chu kỳ](references/securities.md).
    - **Bảo hiểm** (`insurance`): [nghiệp vụ, danh mục, dự phòng và vốn](references/insurance.md).
+   - **BĐS nhà ở** (3) hoặc có mảng nhà ở trọng yếu: [bàn giao, kế hoạch năm, phạm vi hợp nhất, đáo hạn nợ, định giá](references/real-estate.md).
    - **KCN** (4): [ghi nhận theo đợt, quỹ đất, định giá](references/industrial-park.md).
    - **Bán lẻ** (1): [đòn bẩy hoạt động, tồn kho, vốn lưu động](references/retail.md).
    - **May mặc** (23) hoặc có mảng may xuất khẩu trọng yếu: [đơn hàng, biên, vòng quay và dòng tiền](references/apparel.md).
    - **Đa ngành/điện/nước/thiết bị** (5555/13/26/32) hoặc có mảng điện/M&E lớn: [proxy ngành, lãi liên kết, backlog, công suất](references/conglomerate-power.md).
-3. **Đối chiếu:** đọc các mục sự kiện quyền, biến động BCTC và cảnh báo. Mở [đối chiếu](references/data-reconciliation.md) khi nhận diện, mốc thời gian, mẫu số P/B hoặc loại quyền chưa khớp. Dùng `adjClose` cho mức giá lịch sử.
-4. **Phi tài chính:** đọc mục chất lượng lợi nhuận; mở [khung chất lượng](references/nonfinancial-quality.md) khi tiền lệch lợi nhuận, vốn lưu động phình hoặc thiếu chỉ tiêu trọng yếu. Nếu bảng báo **LCTT quý lệch số năm**, hay chưa đủ kỳ để kiểm tra trong khi CFO là luận điểm chính, theo [cầu nối BCTC gốc](references/cashflow-reconciliation.md) và chạy lại Compute khi có bằng chứng.
+3. **Đối chiếu:** đọc các mục sự kiện quyền, biến động BCTC và cảnh báo. Mở [đối chiếu](references/data-reconciliation.md) khi nhận diện, mốc thời gian, mẫu số P/B hoặc loại quyền chưa khớp. Khi mục nào cần xác nhận ngoài sstock, theo [công bố gốc](references/disclosures.md) để tìm và đọc BCTC (kể cả PDF scan), nghị quyết và tin doanh nghiệp. Dùng `adjClose` cho mức giá lịch sử.
+4. **Phi tài chính:** đọc mục chất lượng lợi nhuận; mở [khung chất lượng](references/nonfinancial-quality.md) khi tiền lệch lợi nhuận, vốn lưu động phình, thiếu chỉ tiêu trọng yếu, hoặc bảng cảnh báo khoản không lặp lại/tiền ròng phụ thuộc định nghĩa. Nếu bảng báo **LCTT quý lệch số năm**, hay chưa đủ kỳ để kiểm tra trong khi CFO là luận điểm chính, theo [cầu nối BCTC gốc](references/cashflow-reconciliation.md) và chạy lại Compute khi có bằng chứng.
 
 **Xong khi:** đủ 9 quan sát/giới hạn; mỗi quyền trong 12 tháng, sự kiện BCTC và cảnh báo ảnh hưởng luận điểm đều có trạng thái xác nhận hoặc chưa xác nhận kèm nguồn cần kiểm tra. Chỉ tiêu bị treo không dùng làm bằng chứng.
 
@@ -55,4 +56,6 @@ Theo mục **Compute** của runtime. Đặt `WORKDIR` thành thư mục đã fe
 
 Đưa các cảnh báo trong `tables.md` có ảnh hưởng đến kết luận vào đúng mục báo cáo. Nếu trích P/E hoặc P/B SSTOCK dự phóng, ghi ngày giữ nguyên và phân biệt với bội số phiên chốt. Kết thúc bằng “không phải khuyến nghị đầu tư”.
 
-**Xong khi:** 10 mục, 9 ảnh đúng mục, không sót placeholder; trả phần tóm tắt và liên kết `report.md`, `charts/`.
+Kiểm tra bản cuối: `python3 .pi/skills/stock/stock-analysis/scripts/check_report.py "$WORKDIR"`.
+
+**Xong khi:** lệnh kiểm tra in `report.md: OK`, 9 ảnh nằm đúng mục, mọi cảnh báo ⚠️ trong `tables.md` được dùng hoặc nêu lý do bỏ qua; trả phần tóm tắt và liên kết `report.md`, `charts/`.

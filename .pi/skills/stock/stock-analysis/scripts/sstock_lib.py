@@ -183,6 +183,20 @@ def complete_window_sum(s: pd.Series, n: int) -> float | None:
     return float(window.sum()) if len(window) == n and np.isfinite(window).all() else None
 
 
+def bounded_window_sum(net: pd.Series, turnover: pd.Series, n: int) -> dict | None:
+    """Partial net-flow sum for a window with missing sessions.
+
+    A session's |net| cannot exceed its turnover, so turnover of the missing sessions bounds the error.
+    signCertain = no value inside that bound can flip the sign.
+    """
+    a, t = net.iloc[-n:], turnover.reindex(net.index).iloc[-n:]
+    gap = ~np.isfinite(a.astype(float))
+    if len(a) < n or not gap.any() or gap.all() or not np.isfinite(t[gap].astype(float)).all():
+        return None
+    total, bound = float(a[~gap].sum()), float(t[gap].sum())
+    return {"sum": total, "missing": int(gap.sum()), "bound": bound, "signCertain": abs(total) > bound}
+
+
 def percentile_of(hist: pd.Series, x: float | None) -> float | None:
     h = hist.dropna()
     if x is None or h.empty or (isinstance(x, float) and math.isnan(x)):

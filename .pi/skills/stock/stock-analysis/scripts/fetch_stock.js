@@ -107,6 +107,30 @@ await job("market_sentiment", "get_market_sentiment", { includeSeries: true });
 await job("money_diffusion", "get_money_flow_diffusion", { includeSeries: true });
 await job("market_val", "get_market_valuation", { basket: "VNINDEX", resolution: "1M" });
 
+// Peer multiples: 6 closest market caps among RRG-tracked codes (mirror of nearest_peers in fetch_stock.py).
+if (!only || only.has("peers_val")) {
+  let tracked = new Set();
+  try {
+    const rrg = JSON.parse(await tools.read({ path: outDir + "/raw/peers_rrg.json" }));
+    tracked = new Set((rrg.data.stocks || []).map((s) => s.symbol));
+  } catch { /* no tracking data: consider every code */ }
+  const caps = Object.fromEntries(((sc.data && sc.data.companies) || []).filter((c) => c.code).map((c) => [c.code, c.marketCap]));
+  const own = caps[sym];
+  const dist = (c) => (own > 0 ? Math.abs(Math.log(caps[c] / own)) : -caps[c]);
+  const pool = Object.keys(caps).filter((c) => c !== sym && caps[c] > 0 && (!tracked.size || tracked.has(c)))
+    .sort((a, b) => dist(a) - dist(b)).slice(0, 6);
+  const peers = [];
+  for (const code of pool) {
+    const r = await call("get_stock_valuation", { symbol: code, resolution: "1M", charts: ["pb"] });
+    const s = r.data && r.data.snapshot;
+    peers.push(r.isError || !s ? { symbol: code, err: r.txt.slice(0, 200) } : { symbol: code, pe: s.pe, pb: s.pb, roe: s.roe });
+  }
+  const failed = peers.filter((p) => p.err).map((p) => p.symbol);
+  await save("peers_val", { tool: "get_stock_valuation", args: { symbols: pool }, isError: false, data: { peers } });
+  manifest.jobs.peers_val = { tool: "get_stock_valuation", ok: !failed.length,
+    err: failed.length ? "no valuation for " + failed.join(", ") : undefined };
+}
+
 await tools.write({ path: outDir + "/manifest.json", content: JSON.stringify(manifest, null, 1) });
 const bad = Object.entries(manifest.jobs).filter(([, j]) => !j.ok).map(([k, j]) => k + ": " + j.err);
 return { symbol: sym, structure, sectorId, sectorName: manifest.sectorName, jobs: Object.keys(manifest.jobs).length,
