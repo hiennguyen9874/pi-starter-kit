@@ -141,6 +141,7 @@
     "backgroundNotices": true,
     "parallelWorkPrompt": true,
     "editHelper": true,
+    "parallelToolCalls": false,
     "python": {
       "source": "uv",
       "version": "3.13",
