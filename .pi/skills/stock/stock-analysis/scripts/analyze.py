@@ -18,7 +18,7 @@ from sstock_lib import (BIL, Work, atr, axis_series, bounded_window_sum, benchma
                         valuation_at_close, valuation_series, ytd)
 
 from nonfinancial_quality import cash_and_earnings, one_off_flags
-from cashflow_checks import LABELS as CASH_LABELS, evidence_bridge, fiscal_crosscheck, reconcile_cash
+from cashflow_checks import LABELS as CASH_LABELS, evidence_bridge, fiscal_crosscheck, fiscal_position, fiscal_quarters, fiscal_shift, fiscal_span, reconcile_cash
 from cross_checks import book_basis_check, sector_fundamentals
 
 # KPI spec per report structure: (key, series name, preferred chart, kind, better)
@@ -177,6 +177,14 @@ def derived_fa(frames, structure):
                 d["netDebtCashOnlyToEquityPct"] = d["netDebtCashOnly"] / eq.iloc[-1] * 100
         if eq is not None:
             d["equityApprox"] = eq.iloc[-1]
+        cc = get("charterCapital", "capital")
+        if cc is not None and len(cc) >= 5:  # share issuance of any kind; read next to EPS, not only profit
+            d["charterCapitalYoYPct"] = pct_change(cc.iloc[-1], cc.iloc[-5])
+        adv, assets, sales = get("buyerAdvancesShort", "inventory"), get("totalAssets", "asset"), get("netRevenueTTM")
+        if adv is not None and assets is not None and len(adv) >= 5 and adv.iloc[-5:].max() >= 0.05 * assets.iloc[-1]:
+            d["buyerAdvances"], d["buyerAdvancesChangeQoQ"] = adv.iloc[-1], adv.iloc[-1] - adv.iloc[-2]
+            if sales is not None and sales.iloc[-1] > 0:
+                d["buyerAdvancesToRevenueTTM"] = adv.iloc[-1] / sales.iloc[-1]
         if frames:
             latest_period = next(iter(frames.values())).index[-1]
             d.update(cash_and_earnings(frames, latest_period))
@@ -230,8 +238,8 @@ def derived_fa(frames, structure):
     return d
 
 
-def ytd_cumulative(frames, structure=None):
-    """Year-to-date sums vs the same quarters a year earlier. Lumpy recognisers (KCN land leases, BĐS handovers)
+def ytd_cumulative(frames, structure=None, shift=0):
+    """Fiscal year-to-date sums vs the same quarters a year earlier. Lumpy recognisers (KCN land leases, BĐS handovers)
     swing ±50% per quarter, so 9T/26 vs 9T/25 is the fairer growth read than the single-quarter YoY."""
     out = {}
     names = ("netRevenue", "totalOperatingIncome", "operatingRevenue", "netProfitParent")
@@ -241,11 +249,11 @@ def ytd_cumulative(frames, structure=None):
         s = fa_series(frames, name)
         if s is None or s.dropna().empty or "Q" not in str(s.index[-1]):
             continue
-        y, q = int(s.index[-1][:4]), int(s.index[-1][-1])
-        cur, prev = [f"{y}Q{i}" for i in range(1, q + 1)], [f"{y - 1}Q{i}" for i in range(1, q + 1)]
+        y, q = fiscal_position(s.index[-1], shift)
+        cur, prev = fiscal_quarters(y, shift)[:q], fiscal_quarters(y - 1, shift)[:q]
         if q < 2 or not all(p in s.index for p in cur + prev) or s[cur + prev].isna().any():
             continue
-        out[name] = {"label": f"{3 * q}T/{y}", "value": s[cur].sum(), "prev": s[prev].sum(),
+        out[name] = {"label": f"{3 * q}T{' niên độ ' if shift else '/'}{y}", "value": s[cur].sum(), "prev": s[prev].sum(),
                      "yoyPct": pct_change(s[cur].sum(), s[prev].sum())}
     return out
 
@@ -773,15 +781,18 @@ def main(workdir, output_dir=None):
         FA["periods"] = list(any_df.index)
         FA["kpi"] = kpi_block(fq, structure)
         FA["derived"] = derived_fa(fq, structure)
-        FA["ytd"] = ytd_cumulative(fq, structure)
+        shift = fiscal_shift(fq, fy)
+        if shift:
+            FA["fiscalYear"] = {"shift": shift, "span": fiscal_span(shift), "latest": list(fiscal_position(FA["latest_period"], shift))}
+        FA["ytd"] = ytd_cumulative(fq, structure, shift)
         if structure == "nonfinancial":
             FA["one_offs"] = one_off_flags(fq, FA["latest_period"])
         if structure in ("nonfinancial", "bank", "securities"):  # bank/securities: only the capital lines can fire
             FA["bs_events"] = balance_sheet_events(fq, actions=P.get("corporate_actions"), structure=structure)
             if structure == "nonfinancial":
                 FA["bs_events"] = annual_reclass_events(fy, list(any_df.index)) + FA["bs_events"]
-                rec = fiscal_crosscheck(fq, fy, FA["latest_period"])
-                evidence = evidence_bridge(W.dir / "cashflow_evidence.json", sym, FA["latest_period"], M["meta"].get("asOf"))
+                rec = fiscal_crosscheck(fq, fy, FA["latest_period"], shift)
+                evidence = evidence_bridge(W.dir / "cashflow_evidence.json", sym, FA["latest_period"], M["meta"].get("asOf"), shift)
                 reconcile_cash(FA["derived"], rec, evidence)
                 FA["cashReconciliation"] = rec
                 FA["bs_events"] += cash_gap_event(fq, FA["derived"].get("investingTTM"),
@@ -1050,8 +1061,16 @@ def scorecard(M):
     sub = {"Kỹ thuật & dòng tiền": sum(by.get(k, 0) for k in ("Xu hướng giá", "Động lượng", "Sức mạnh tương đối", "Dòng tiền")),
            "Cơ bản & định giá": sum(by.get(k, 0) for k in ("Tăng trưởng", "Chất lượng", "Định giá")),
            "Bối cảnh": by.get("Bối cảnh thị trường & ngành", 0)}
+    sensitivity = None
+    ytd_np, ytd_rev = ((FA.get("ytd") or {}).get(k, {}).get("yoyPct") for k in ("netProfitParent", "netRevenue"))
+    if ytd_np is not None and ytd_rev is not None:
+        alt = tri(ytd_np, 15, 0) + tri(ytd_rev, 10, 0)
+        if alt != by.get("Tăng trưởng"):
+            change = alt - by.get("Tăng trưởng", 0)
+            sensitivity = {"growthByYTD": alt, "total": total + change, "fundamental": sub["Cơ bản & định giá"] + change}
     coverage = {g["group"]: {"available": sum(c["available"] for c in g["checks"]), "total": len(g["checks"])} for g in groups}
-    return {"groups": groups, "total": total, "max": mx, "verdict": verdict, "subtotals": sub, "coverage": coverage}
+    return {"groups": groups, "total": total, "max": mx, "verdict": verdict, "subtotals": sub, "coverage": coverage,
+            "growthSensitivity": sensitivity}
 
 
 # ---------------- markdown tables ----------------
@@ -1063,6 +1082,8 @@ def cash_reconciliation_md(rec):
         out = ["", f"Đối chiếu LCTT SSTOCK (cộng 4 quý vs số năm): {len(mismatches)}/{len(checks)} phép so lệch quá dung sai."]
     else:
         out = ["", "Đối chiếu LCTT: chưa có năm với đủ số quý và năm để kiểm tra."]
+    if rec.get("missingYears"):
+        out.append(f"> ⚠️ LCTT năm {', '.join(map(str, rec['missingYears']))} của nguồn trống hoặc toàn số 0: chưa kiểm tra được, không phải đã khớp.")
     for c in mismatches:
         out.append(f"- {c['year']} · {CASH_LABELS[c['field']]}: tổng quý {fmt(c['sumQuarter'], 2)} vs năm "
                    f"{fmt(c['annual'], 2)} tỷ (lệch {fmt_signed(c['delta'], 2, '')}; dung sai {fmt(c['tolerance'], 2)}).")
@@ -1159,10 +1180,15 @@ def tables_md(M):
     if E.get("history"):
         h = E["history"]
         L.append(f"| Lịch sử Elite | {h['episodes']} lần, thắng {fmt(h['win_rate_pct'],0)}%, TB {fmt_signed(h['avg_pl_pct'])} |")
+    fiscal = FA.get("fiscalYear")
     if FA.get("kpi"):
         per = FA["kpi"][0]["last8_periods"]
         L += ["", f"## Chỉ tiêu cơ bản theo quý (kỳ mới nhất {FA.get('latest_period')}; tiền: tỷ đồng)",
               "| Chỉ tiêu | " + " | ".join(per) + " | QoQ | YoY |", "|---" * (len(per) + 3) + "|"]
+        if fiscal:
+            year, pos = fiscal["latest"]
+            L[-2:-2] = [f"> ⚠️ Niên độ {fiscal['span']} (suy từ doanh thu quý khớp số năm): {FA['latest_period']} dương lịch là quý {pos} niên độ {year}. "
+                        "Cột quý theo dương lịch; số năm, lũy kế và kế hoạch theo niên độ. Xác nhận bằng kỳ kế toán trên BCTC.", ""]
         for k in FA["kpi"]:
             vals = k["last8"] + [None] * (len(per) - len(k["last8"]))
             nd = 0 if k["kind"] == "bil" else 1
@@ -1229,7 +1255,7 @@ def tables_md(M):
                     L += ["", f"> ⚠️ Tăng tồn kho cuối quý vượt tăng doanh thu TTM {fmt(d['inventoryVsRevenueGrowthGapPp'])} điểm %; "
                           "kiểm tra số ngày tồn kho, cơ cấu và mùa vụ trước khi kết luận."]
         if FA.get("ytd"):
-            L += ["", "Lũy kế năm so với cùng kỳ: " + " · ".join(
+            L += ["", f"Lũy kế {'niên độ' if fiscal else 'năm'} so với cùng kỳ: " + " · ".join(
                 f"{SERIES_VI.get(k, k)} {v['label']} {fmt(v['value'], 0)} vs {fmt(v['prev'], 0)} ({fmt_signed(v['yoyPct'])})"
                 for k, v in FA["ytd"].items())]
             ttm, yt = (FA.get("derived") or {}).get("netProfitTTMYoYPct"), (FA["ytd"].get("netProfitParent") or {}).get("yoyPct")
@@ -1245,7 +1271,7 @@ def tables_md(M):
             L += ["", "> ⚠️ Chất lượng dữ liệu (ngân hàng): " + "; ".join(FA["bank_dataQuality"])]
     if FA.get("annual"):
         A = FA["annual"]
-        L += ["", "## Theo năm", "| Chỉ tiêu | " + " | ".join(A["years"]) + " |", "|---" * (len(A["years"]) + 1) + "|"]
+        L += ["", f"## Theo {'niên độ ' + fiscal['span'] if fiscal else 'năm'}", "| Chỉ tiêu | " + " | ".join(A["years"]) + " |", "|---" * (len(A["years"]) + 1) + "|"]
         for n, vals in A["rows"].items():
             L.append(f"| {SERIES_VI.get(n, n)} | " + " | ".join(fmt(v, 1 if n.endswith('Pct') else 0) for v in vals) + " |")
         if FA.get("annual_dataQuality"):
@@ -1318,6 +1344,10 @@ def tables_md(M):
         L.append(f"| {gr['group']} | {gr['score']:+d} | {det} |")
     L.append("\nTổng phụ: " + " · ".join(f"{k} {v:+d}" for k, v in sg["subtotals"].items())
              + " (Kỹ thuật ±8, Cơ bản ±6, Bối cảnh ±2)")
+    if sg.get("growthSensitivity"):
+        gs = sg["growthSensitivity"]
+        L.append(f"\nĐộ nhạy (không đổi điểm chính thức): chấm Tăng trưởng theo lũy kế → {gs['growthByYTD']:+d}, "
+                 f"tổng {gs['total']:+d}, Cơ bản & định giá {gs['fundamental']:+d}.")
     if V.get("pe", {}).get("avg3Y_distorted"):
         L.append("\n> ⚠️ P/E TB 3 năm bị méo bởi giai đoạn lợi nhuận đáy hoặc kỳ lỗ (TB ≤ 0, TB > 1.5× trung vị 10N hoặc > 1.3× trung vị 36 tháng) — dùng trung vị P/E dương và P/B để định giá.")
     if V.get("pb", {}).get("avg3Y_distorted"):

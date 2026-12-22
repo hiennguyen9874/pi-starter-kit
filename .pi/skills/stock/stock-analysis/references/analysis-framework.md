@@ -18,14 +18,14 @@
 
 ## 3. Doanh nghiệp: KPI theo cấu trúc BCTC
 
-Chung cho mọi cấu trúc: tăng trưởng TTM YoY (doanh thu và LNST; `analyze.py` cho +1 điểm khi LNST ≥ 15% và doanh thu ≥ 10%), đối chiếu với dòng "Lũy kế năm so với cùng kỳ" khi lợi nhuận quý dao động mạnh vì nền so sánh, ROE TTM (≥15% tốt, ≤8% yếu), xu hướng 8 quý chứ không chỉ quý mới nhất, và kiểm tra tính lặp lại của `financialProfit` / `otherProfit` trước khi chuẩn hóa lợi nhuận.
+Chung cho mọi cấu trúc: tăng trưởng TTM YoY (doanh thu và LNST; `analyze.py` cho +1 điểm khi LNST ≥ 15% và doanh thu ≥ 10%), đối chiếu với dòng "Lũy kế" khi lợi nhuận quý dao động mạnh vì nền so sánh (dòng **Độ nhạy** dưới Scorecard cho điểm nếu chấm theo lũy kế: khi nó đổi ô ma trận hoặc verdict, nêu cả hai và giải thích cơ sở chọn), ROE TTM (≥15% tốt, ≤8% yếu), xu hướng 8 quý chứ không chỉ quý mới nhất, và kiểm tra tính lặp lại của `financialProfit` / `otherProfit` trước khi chuẩn hóa lợi nhuận.
 
 **Phi tài chính** (`nonfinancial`)
 - Biên gộp/ròng TTM tăng nghĩa là sức mạnh định giá cải thiện hoặc chu kỳ đang thuận. Với ngành chu kỳ (thép, phân bón, hóa chất, BĐS, vận tải biển), luôn so với đỉnh và đáy chu kỳ trong bảng theo năm.
 - Bảng cân đối: `debt` là nợ vay chịu lãi, `appropriatedDebt` là nợ chiếm dụng (phải trả, người mua trả trước). Nợ vay ròng/VCSH ≤30% là tốt, ≥100% là rủi ro. EBIT/chi phí tài chính TTM nên ≥3x.
 - Dòng tiền: CFO TTM/LNST TTM ≥0,8 là dấu hiệu chuyển đổi tiền tốt; xem [chất lượng lợi nhuận](nonfinancial-quality.md) khi lệch. LCTT đầu tư ròng khác capex; đọc thuyết minh để xác nhận chi mua/xây TSCĐ hoặc thời điểm công suất vận hành.
 - Tồn kho tăng nhanh hơn doanh thu là tín hiệu kiểm tra cơ cấu, mùa vụ và dự phòng, chưa chứng minh giảm giá. Người mua trả trước chỉ hỗ trợ đọc tiến độ khi khớp thuyết minh/hợp đồng (BĐS, xây dựng).
-- Vốn điều lệ tăng nghĩa là pha loãng, cần so EPS với LNST.
+- `charterCapitalYoYPct` dương: xác định cổ tức cổ phiếu, thưởng hay phát hành thu tiền, rồi so EPS với LNST.
 
 **Ngân hàng** (`bank`)
 - Thu nhập: NIM (xu hướng quan trọng hơn mức tuyệt đối), COF tăng sẽ ép NIM, CIR (≤35% là hiệu quả).

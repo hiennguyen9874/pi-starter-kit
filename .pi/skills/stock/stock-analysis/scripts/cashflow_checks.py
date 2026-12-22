@@ -12,20 +12,64 @@ LABELS = {"operating": "CFO", "investing": "LCTT đầu tư", "financing": "LCTT
 ABS_TOL, REL_TOL = 1.0, 0.02
 
 
-def fiscal_crosscheck(quarterly, annual, latest):
-    """Compare like-named fields in complete calendar fiscal years, retaining audit values."""
+def fiscal_shift(quarterly, annual):
+    """Quarters between Q1 of an annual label and the first quarter it really covers (0 = calendar year).
+
+    Vendor quarter labels are calendar quarters while annual labels follow the company's fiscal year: TCH "2025" is
+    2025Q2..2026Q1 (+1), an October-September company labelled by its closing year is -1. Revenue decides, because it is
+    rarely restated; a non-zero shift needs two matching years, a majority, and more matches than the calendar window.
+    """
+    q, y = (f.get("businessResultQuarter") for f in (quarterly, annual))
+    if q is None or y is None or "netRevenue" not in q or "netRevenue" not in y or not (q.index.is_unique and y.index.is_unique):
+        return 0
+    hits, seen = {}, {}
+    for shift in range(-3, 4):
+        for label, total in y["netRevenue"].items():
+            if not re.fullmatch(r"\d{4}", str(label)) or not (math.isfinite(total) and total > 0):
+                continue
+            values = q["netRevenue"].reindex(fiscal_quarters(label, shift))
+            if all(map(math.isfinite, values)):
+                seen[shift] = seen.get(shift, 0) + 1
+                hits[shift] = hits.get(shift, 0) + (abs(values.sum() / total - 1) <= 0.005)
+    best = max(hits, key=lambda s: (hits[s], -abs(s)), default=0)
+    ok = hits.get(best, 0) >= 2 and hits[best] > seen[best] / 2 and hits[best] > hits.get(0, 0)
+    return best if ok else 0
+
+
+def fiscal_quarters(label, shift=0):
+    return list(pd.period_range(start=pd.Period(f"{label}Q1", freq="Q") + shift, periods=4, freq="Q").astype(str))
+
+
+def fiscal_position(period, shift=0):
+    """(fiscal year label, 1-4 position) of a calendar quarter."""
+    p = pd.Period(period, freq="Q") - shift
+    return p.year, p.quarter
+
+
+def fiscal_span(shift):
+    """Human-readable fiscal year, e.g. 01/04–31/03."""
+    first = shift % 4 * 3 + 1
+    last = (first - 2) % 12 + 1
+    return f"01/{first:02d}–{pd.Period(f'2025-{last:02d}', freq='M').days_in_month}/{last:02d}"
+
+
+def fiscal_crosscheck(quarterly, annual, latest, shift=0):
+    """Compare like-named fields over complete fiscal years, retaining audit values."""
     q, y = quarterly.get("cashFlow"), annual.get("cashFlow")
     end = pd.Period(latest, freq="Q")
-    windows = {"currentTTM": pd.period_range(end=end, periods=4, freq="Q"),
-               "priorTTM": pd.period_range(end=end-4, periods=4, freq="Q")}
-    checks = []
+    windows = {"currentTTM": set(pd.period_range(end=end, periods=4, freq="Q").astype(str)),
+               "priorTTM": set(pd.period_range(end=end-4, periods=4, freq="Q").astype(str))}
+    checks, missing = [], []
     if q is not None and y is not None and q.index.is_unique and y.index.is_unique:
         for label in y.index:
-            if not re.fullmatch(r"\d{4}", label) or int(label) > end.year:
+            if not re.fullmatch(r"\d{4}", label):
                 continue
-            if int(label) == end.year and end.quarter < 4:
+            periods = fiscal_quarters(label, shift)
+            if pd.Period(periods[-1], freq="Q") > end:
                 continue
-            periods = [f"{label}Q{i}" for i in range(1, 5)]
+            if not y.loc[label, [f for f in FIELDS if f in y]].fillna(0).any():
+                missing.append(int(label))
+                continue  # vendor fills an unpublished year with zeros (LSS 2024): missing, not a conflict
             for field in FIELDS:
                 if field not in q or field not in y:
                     continue
@@ -35,14 +79,16 @@ def fiscal_crosscheck(quarterly, annual, latest):
                 total = float(values.sum())
                 delta = total - annual_value
                 tolerance = max(ABS_TOL, REL_TOL * max(abs(total), abs(annual_value)))
-                checks.append(dict(year=int(label), field=field, sumQuarter=total, annual=annual_value,
+                checks.append(dict(year=int(label), periods=periods, field=field, sumQuarter=total, annual=annual_value,
                                    delta=delta, tolerance=tolerance, mismatch=abs(delta) > tolerance))
-    return {"checks": checks, "suspect": {name: sorted({c["field"] for c in checks if c["mismatch"]
-             and c["year"] in {p.year for p in periods}}) for name, periods in windows.items()}}
+    return {"checks": checks, "missingYears": missing, "suspect": {name: sorted({c["field"] for c in checks if c["mismatch"]
+             and window.intersection(c["periods"])}) for name, window in windows.items()}}
 
 
-def evidence_bridge(path, symbol, latest, as_of):
-    """Use manually sourced, consistently scoped YTD values. No imputation or fuzzy date matching."""
+def evidence_bridge(path, symbol, latest, as_of, shift=0):
+    """Use manually sourced, consistently scoped YTD values. No imputation or fuzzy date matching.
+
+    A key is the calendar quarter in which the document's fiscal year-to-date period ends."""
     if not path.exists():
         return None
     try:
@@ -77,12 +123,12 @@ def evidence_bridge(path, symbol, latest, as_of):
                     if all(rows.get(p, {}).get(f) is not None for p, _ in parts)}
 
         def quarter(p):
-            return bridge([(str(p), 1)] + ([(str(p-1), -1)] if p.quarter > 1 else []))
+            return bridge([(str(p), 1)] + ([(str(p-1), -1)] if fiscal_position(p, shift)[1] > 1 else []))
 
         def ttm(p):
-            parts = [(str(p), 1)]
-            if p.quarter < 4:
-                parts += [(f"{p.year-1}Q4", 1), (str(p-4), -1)]
+            parts, n = [(str(p), 1)], fiscal_position(p, shift)[1]
+            if n < 4:
+                parts += [(str(p-n), 1), (str(p-4), -1)]
             return bridge(parts)
 
         return {"scope": src["scope"], "basis": src["basis"], "sources": rows,

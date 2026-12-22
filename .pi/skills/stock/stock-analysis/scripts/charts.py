@@ -20,7 +20,7 @@ import seaborn as sns
 sys.path.insert(0, str(Path(__file__).parent))
 from sstock_lib import (BIL, Work, axis_series, benchmark_prices, bogus_annual_ttm, clean, complete_window_sum, fa_frames,
                         flow_frame, fmt_signed, macd, price_frame, ret, rsi, sma, valuation_series)
-from cashflow_checks import fiscal_crosscheck
+from cashflow_checks import fiscal_crosscheck, fiscal_shift, fiscal_span
 
 sns.set_theme(style="whitegrid", context="notebook", font="DejaVu Sans")
 plt.rcParams.update({"figure.dpi": 110, "savefig.dpi": 130, "axes.titlesize": 11, "axes.titleweight": "bold",
@@ -258,8 +258,9 @@ def main(workdir, chart_dir=None):
     fqd, fyd = W.load("fa_q"), W.load("fa_y")
     fq, fy = fa_frames(fqd), fa_frames(fyd)
     labels = (fqd or {}).get("chartLabels", {})
+    shift = fiscal_shift(fq, fy)
     if fq and st == "nonfinancial":
-        checks = fiscal_crosscheck(fq, fy, next(iter(fq.values())).index[-1])["checks"]
+        checks = fiscal_crosscheck(fq, fy, next(iter(fq.values())).index[-1], shift)["checks"]
         years = sorted({str(c["year"]) for c in checks if c["mismatch"]})
         if years:
             labels = {**labels, "cashFlow": f"LCTT quý SSTOCK: lệch số năm {', '.join(years)}\nĐối chiếu bảng; chưa xác định quý lệch"}
@@ -269,7 +270,7 @@ def main(workdir, chart_dir=None):
         fy = {**fy, b["chart"]: fy[b["chart"]].drop(columns=b["series"])}
     fa_grid(fq, labels, KEY_CHARTS.get(st, []), out, "04_fa_key.png", f"{sym} — Chỉ tiêu cơ bản chính (theo quý)")
     fa_grid(fq, labels, list(fq.keys()), out, "05_fa_dashboard.png", f"{sym} — Toàn bộ chart phân tích cơ bản (theo quý)", ncols=4)
-    fa_grid(fy, labels_y, [c for c in KEY_CHARTS.get(st, []) if not c.startswith("businessResults")], out, "06_fa_annual.png", f"{sym} — Chỉ tiêu cơ bản theo năm")
+    fa_grid(fy, labels_y, [c for c in KEY_CHARTS.get(st, []) if not c.startswith("businessResults")], out, "06_fa_annual.png", f"{sym} — Chỉ tiêu cơ bản theo {'niên độ ' + fiscal_span(shift) if shift else 'năm'}")
 
     # 07 valuation
     v = W.load("valuation_1m")
