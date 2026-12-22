@@ -57,3 +57,15 @@ extensionsEnable:
   - ./extensions/disable-tools-section.ts
   - ./extensions/disable-rules-section.ts
   - ./extensions/rewrite-system-intro.ts
+extra:
+  override:
+    pi-ipython:
+      modelCalls:
+        enabled: true
+      contextManagement:
+        enabled: true
+    extensionState:
+      contextLimits:
+        anthropic/claude-opus-5-6: 500000
+        anthropic/claude-sonnet-5-6: 500000
+        anthropic/claude-haiku-5-5: 500000
