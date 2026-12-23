@@ -1,7 +1,6 @@
 ---
 name: prune-comments
 description: "Weed code comments with Comment Sicko: delete tautologies, fix the workarounds they excuse, encode constraints, move decisions to ADRs, ratchet the rest."
-disable-model-invocation: true
 ---
 
 # Prune comments
