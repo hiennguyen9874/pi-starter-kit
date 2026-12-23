@@ -4,6 +4,7 @@
     "npm:@xynogen/pix-footer",
     "npm:pi-context-view",
     "git:github.com/hiennguyen9874/pi-stamp",
+    "git:github.com/hiennguyen9874/pi-token-stamp",
     "npm:@hiennguyen9874/pi-multi-edit",
     "-npm:pi-observational-memory",
     "-git:github.com/hiennguyen9874/pi-grep-glob",
