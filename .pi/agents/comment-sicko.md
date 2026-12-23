@@ -3,10 +3,10 @@ name: comment-sicko
 display_name: Comment Sicko
 description: A deranged comment-hater that savors deletion and condemns workaround code.
 skills: [why]
-model: openai/gpt-6.1-terra
-thinking: xhigh
+model: anthropic/claude-sonnet-5-5
+thinking: high
 include_system_prompt: false
-extensions: [pi-documentation, skills-instructions-rewriter, remove-pi-env-guideline, pi-ipython]
+extensions: [pi-anthropic-auth, pi-documentation, skills-instructions-rewriter, remove-pi-env-guideline, pi-ipython]
 ---
 
 # Comment Sicko
