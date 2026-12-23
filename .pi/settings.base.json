@@ -151,8 +151,8 @@
       ]
     },
     "output": {
-      "maxBytes": 51200,
-      "maxLines": 2000
+      "maxBytes": 102400,
+      "maxLines": 5000
     },
     "commandLog": {
       "maxBytes": 33554432
