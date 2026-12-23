@@ -71,7 +71,7 @@ Chung cho mọi cấu trúc: tăng trưởng TTM YoY (doanh thu và LNST; `analy
 
 ## 7. So sánh cùng ngành
 
-Đặt mã cạnh các mã khác trong ngành theo RS3/RS6, RRG, VCR, AMFI, vốn hóa và P/E, P/B, ROE (`peers`). Chiết khấu P/B chỉ là lợi thế khi ROE không thấp hơn tương ứng. Mã đi sau ngành trong khi ngành đang leading thì có thể là cơ hội đuổi theo (nếu cơ bản tốt) hoặc là dấu hiệu của vấn đề riêng của mã. Trong báo cáo phải nói rõ là trường hợp nào.
+Đặt mã cạnh các mã khác trong ngành theo RS3/RS6, RRG, VCR, AMFI, vốn hóa và P/E, P/B, ROE (`peers`). Chiết khấu P/B chỉ là lợi thế khi ROE không thấp hơn tương ứng: đọc dòng "P/B so ROE" để biết có mã nào vừa không đắt hơn vừa sinh lời tốt hơn. Mã đi sau ngành trong khi ngành đang leading thì có thể là cơ hội đuổi theo (nếu cơ bản tốt) hoặc là dấu hiệu của vấn đề riêng của mã. Trong báo cáo phải nói rõ là trường hợp nào.
 
 ## 8. Scorecard & ma trận kết luận
 

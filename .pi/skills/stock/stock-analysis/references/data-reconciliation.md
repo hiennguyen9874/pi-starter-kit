@@ -37,26 +37,13 @@ Sai số kiểm tra thực dụng: so số dư bằng `isclose(rel_tol=1e-6, abs
 
 **Ca STB Q3/2026:** tổng năm nhóm nợ **700.346,51** khớp `totalLoans`; `customerLoans` **682.456,51** + dự phòng **17.890** cũng bằng **700.346,51**. Lấy số sau dự phòng làm dư nợ gộp sẽ làm lệch tỷ lệ và tăng trưởng tín dụng.
 
-### 1.2. Xác định ý nghĩa `npl2Pct` thay vì tin nhãn “nhóm 2”
+### 1.2. Ý nghĩa `npl2Pct` và `standardRatioPct`
 
-Với mẫu số gộp đã đối chiếu, tính:
+`bank_quality.py` so `npl2Pct` với nhóm 2 và nhóm 2–5 rồi đặt nhãn trong `tables.md`. Ở cả 8 ngân hàng đã kiểm tra (ACB, CTG, HDB, OCB, STB, TCB, TPB, VIB) chuỗi này là **nhóm 2–5**; nhóm 2 riêng nằm ở bảng số dư. Nhãn "chưa rõ" nghĩa là cả hai hoặc không ứng viên nào khớp ≥3 quý: chỉ dùng số dư và nêu mẫu số.
 
-```text
-group2Pct  = 100 * G2 / grossLoans
-nplPct     = 100 * bad / grossLoans
-group2to5Pct = 100 * (G2 + bad) / grossLoans
-llrPct     = 100 * P / bad
-standardPct = 100 * G1 / classified
-```
+`standardRatioPct` chia cho `totalLoans`, vốn có thể gồm dư nợ chưa phân nhóm. Khi `tables.md` cảnh báo, dùng nhóm 1 / tổng nợ đã phân nhóm. Phần chưa phân nhóm có thể là cho vay ký quỹ của công ty chứng khoán con; cần thuyết minh.
 
-So `rateBadDebt.npl2Pct` với **cả hai ứng viên** `group2Pct` và `group2to5Pct` qua ít nhất ba kỳ liên tiếp có dữ liệu đầy đủ:
-- Chỉ ứng viên nhóm 2 khớp: dùng nhãn “nợ nhóm 2”.
-- Chỉ ứng viên nhóm 2–5 khớp: dùng nhãn “nợ nhóm 2–5”, đồng thời trình bày nhóm 2 riêng từ số dư.
-- Cả hai hoặc không ứng viên nào khớp: ghi “ý nghĩa tỷ lệ chưa xác định”; trình bày số dư nhóm 2 và các tỷ lệ tính lại có nêu mẫu số.
-
-`standardRatioPct` cũng cần đối chiếu trước khi gọi là lỗi nguồn: nếu khớp `G1 / classified`, dùng được; nếu khác do tổng dư nợ có phần chưa phân loại, nêu khác biệt phạm vi và tỷ lệ trên nợ đã phân loại. Một ca lệch mẫu số ở mã khác không chứng minh mọi chuỗi đều lỗi.
-
-**Ca STB Q1–Q3/2026:** `npl2Pct` **7,56 / 10,19 / 9,86%** khớp nhóm 2–5; nhóm 2 riêng khoảng **0,95 / 2,65 / 2,53%**. Q3, `G2 = 17.710,50`, `bad = 51.366,51`, nên nhóm 2 riêng **2,53%**, NPL **7,33%**, nhóm 2–5 **9,86%**, LLR **34,83%**. `standardRatioPct` **90,14%** khớp số dư, không phải lỗi trong ca này.
+**Ca STB Q1–Q3/2026:** `npl2Pct` **7,56 / 10,19 / 9,86%**, nhưng nhóm 2 riêng chỉ khoảng **0,95 / 2,65 / 2,53%**.
 
 ### 1.3. Đọc tỷ lệ cùng số dư tuyệt đối
 
@@ -112,7 +99,7 @@ Khi tên không khớp mã hoặc website, đối chiếu `code`/`mack`, sàn, `
 
 ## 5. Sự kiện quyền và biến động bảng cân đối
 
-- **Quyền:** hệ số `close/adjClose` phát hiện điều chỉnh, không tự xác định loại quyền. Đối chiếu thông báo GDKHQ, vốn/vốn góp và (nếu có) tiền thu phát hành. Khớp tăng vốn chỉ là bằng chứng hỗ trợ, không chốt loại quyền. Tìm **thông báo ĐKCC/GDKHQ hoặc kết quả phát hành** của doanh nghiệp, HNX/HOSE/VSDC. Lưu loại quyền, tỷ lệ/số tiền, ĐKCC, ngày chi trả hoặc kết thúc phát hành và URL; giữ riêng ngày hệ số đổi nếu không khớp. Xác nhận tiền mới bằng **dòng thu phát hành** và đối tượng mua (cổ đông hiện hữu/nhân viên/nhà đầu tư), không bằng LCTT tài chính ròng. TNG 2025: vốn tăng 5% và mô hình TERP gợi ý quyền mua, nhưng thông báo kết quả cho thấy **ESOP**; 61,30 tỷ thu phát hành trong BCTC không xác nhận loại quyền đúng ngày hệ số đổi. Hệ số lớn nhưng vốn không tăng là **chưa phân loại**; MSH 01/12/2025 hệ số 1,111 nhưng vốn điều lệ không đổi trong các quý quan sát. `adjClose` vẫn là chuẩn cho mức giá lịch sử.
+- **Quyền:** hệ số `close/adjClose` phát hiện điều chỉnh, không tự xác định loại quyền. Đối chiếu thông báo GDKHQ, vốn/vốn góp và (nếu có) tiền thu phát hành. Khớp tăng vốn chỉ là bằng chứng hỗ trợ, không chốt loại quyền. Tìm **thông báo ĐKCC/GDKHQ hoặc kết quả phát hành** của doanh nghiệp, HNX/HOSE/VSDC. Lưu loại quyền, tỷ lệ/số tiền, ĐKCC, ngày chi trả hoặc kết thúc phát hành và URL; giữ riêng ngày hệ số đổi nếu không khớp. Xác nhận tiền mới bằng **dòng thu phát hành** và đối tượng mua (cổ đông hiện hữu/nhân viên/nhà đầu tư), không bằng LCTT tài chính ròng. TNG 2025: vốn tăng 5% và mô hình TERP gợi ý quyền mua, nhưng thông báo kết quả cho thấy **ESOP**; 61,30 tỷ thu phát hành trong BCTC không xác nhận loại quyền đúng ngày hệ số đổi. Khi vốn tăng ít hơn hệ số, `tables.md` tách theo TERP thành cổ phiếu và "phần còn lại": gần bội số 100 đ thường là cổ tức tiền (ACB 2024–2026: 995 / 997 / 680 đ so với công bố 1.000 / 1.000 / 700), nhưng quyền mua cùng ngày cho kết quả tương tự, nên vẫn cần công bố. Hệ số lớn nhưng vốn không tăng là **chưa phân loại**; MSH 01/12/2025 hệ số 1,111 nhưng vốn điều lệ không đổi trong các quý quan sát. `adjClose` vẫn là chuẩn cho mức giá lịch sử.
 - **Tài sản:** số tăng/giảm gần nhau chỉ là biến động đồng thời. XDCB giảm và TSCĐ/tồn kho tăng là giả thuyết chuyển khoản, cần thuyết minh nghiệm thu/phân loại. Số dư thiểu số phản ánh cả kết quả, giao dịch vốn và sở hữu; đối chiếu trước khi suy IPO/bán bớt. Chênh `cashBank` với tiền cuối kỳ là dấu hiệu khác phạm vi (thường có tiền gửi), không xác định chi capex hay tiền bị hạn chế.
 
 **Xong khi:** ghi kỳ và số tiền/hệ số, phân biệt bằng chứng khớp với loại giao dịch còn chưa xác nhận, chỉ rõ thuyết minh/thông báo cần tìm.

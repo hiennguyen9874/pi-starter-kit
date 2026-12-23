@@ -1,7 +1,8 @@
 """Find dated news and transcribe scanned filings for any ticker.
 
-CLI (stdlib only):  python disclosures.py news "<query>" ["<query>" ...] [--days 365]
-                    python disclosures.py read "<url>"
+CLI (stdlib only):  python disclosures.py scan ACB "Á Châu" --dir <workdir>/evidence   # every topic, numbered index
+                    python disclosures.py read 3 7 12 --dir <workdir>/evidence         # by index number, or a URL
+                    python disclosures.py news "<query>" ["<query>" ...] --dir <workdir>/evidence [--days 365]
 Kernel:             pages = await transcribe(harness, "evidence/bctc.pdf", range(5, 11))
 """
 import argparse
@@ -44,6 +45,57 @@ def news(query, days=365):
         if when >= since:
             rows.append({"date": when.date().isoformat(), "title": item.findtext("title"), "url": item.findtext("link")})
     return sorted(rows, key=lambda r: r["date"], reverse=True)
+
+
+TOPICS = {
+    "KQKD & kế hoạch": ["lợi nhuận quý", "kế hoạch lợi nhuận đại hội cổ đông"],
+    "Quyền & phát hành": ["cổ tức ngày đăng ký cuối cùng", "phát hành cổ phiếu tăng vốn"],
+    "M&A, thoái vốn": ["mua lại công ty con thoái vốn"],
+    "Nợ & trái phiếu": ["trái phiếu khoản vay", "xếp hạng tín nhiệm"],
+    "Thanh tra, xử phạt": ["kết luận thanh tra", "xử phạt vi phạm"],
+    "Lãnh đạo": ["bổ nhiệm từ nhiệm"],
+    "Nội bộ & cổ đông lớn": ["đăng ký mua bán cổ phiếu người nội bộ", "cổ đông lớn quỹ ngoại"],
+    "Rổ chỉ số": ["ETF cơ cấu danh mục"],
+    "Dự báo CTCK": ["giá mục tiêu khuyến nghị"],
+}
+
+
+def about(title, symbol, name=""):
+    """Google matches loosely; keep titles naming the ticker as a word, or the company."""
+    return bool(re.search(rf"(?<!\w){re.escape(symbol)}(?!\w)", title)) or bool(name and name.casefold() in title.casefold())
+
+
+def index(rows, folder):
+    """Append unseen rows to <folder>/news.json and number them, so a listing never carries 400-character links."""
+    path = Path(folder) / "news.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    book = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    at = {r["title"]: i for i, r in enumerate(book)}
+    out = []
+    for row in rows:
+        if row["title"] not in at:
+            at[row["title"]] = len(book)
+            book.append(row)
+        out.append((at[row["title"]] + 1, row))
+    path.write_text(json.dumps(book, ensure_ascii=False, indent=1), encoding="utf-8")
+    return out
+
+
+def scan(symbol, name="", days=365, per_query=6):
+    """{topic: rows}; an empty list means nothing found, an exception means the search failed.
+    The cap is per query, so a burst of fresh stories on one query cannot push another query's older event out."""
+    seen, out = set(), {}
+    for topic, queries in TOPICS.items():
+        rows, error = [], None
+        for q in queries:
+            try:
+                rows += [r for r in news(f"{symbol} {q}", days) if about(r["title"], symbol, name) and r["title"] not in seen][:per_query]
+            except Exception as exc:  # one failed query must not hide the other topics
+                error = exc
+        fresh = sorted({r["title"]: r for r in rows}.values(), key=lambda r: r["date"], reverse=True)
+        seen.update(r["title"] for r in fresh)
+        out[topic] = error if error and not rows else fresh
+    return out
 
 
 def resolve(url):
@@ -125,20 +177,64 @@ async def transcribe(harness, pdf, pages, dpi=120, prompt=PROMPT):
     return {p: failed.get(p, done.get(str(p))) for p in pages}
 
 
-if __name__ == "__main__":
+def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("scan")
+    s.add_argument("symbol")
+    s.add_argument("name", nargs="?", default="")
     n = sub.add_parser("news")
     n.add_argument("query", nargs="+")
-    n.add_argument("--days", type=int, default=365)
-    sub.add_parser("read").add_argument("url")
-    args = ap.parse_args()
-    if args.cmd == "read":
-        print(read(args.url))
+    r = sub.add_parser("read")
+    r.add_argument("ref", nargs="+", help="URL, or numbers from a scan/news listing made with the same --dir")
+    r.add_argument("--chars", type=int, default=5000, help="characters printed per article; the full text goes to --dir")
+    for x in (s, n):
+        x.add_argument("--days", type=int, default=365)
+    for x in (s, n, r):
+        x.add_argument("--dir", required=x is s)
+    args = ap.parse_args(argv)
+    if args.cmd == "scan":
+        for topic, rows in scan(args.symbol.upper(), args.name, args.days).items():
+            print(f"## {topic}" + (f": LỖI TÌM KIẾM {rows}" if isinstance(rows, Exception) else "" if rows else ": không tìm thấy"))
+            for i, row in index([] if isinstance(rows, Exception) else rows, args.dir):
+                print(i, row["date"], row["title"], sep=" | ")
+    elif args.cmd == "news":
+        rows = list({row["title"]: row for text in args.query for row in news(text, args.days)}.values())
+        if args.dir:
+            for i, row in index(rows, args.dir):
+                print(i, row["date"], row["title"], sep=" | ")
+        else:
+            for row in rows:
+                print(row["date"], row["title"], row["url"], sep=" | ")
     else:
-        seen = set()
-        for text in args.query:
-            for row in news(text, args.days):
-                if row["title"] not in seen:
-                    seen.add(row["title"])
-                    print(row["date"], row["title"], row["url"], sep=" | ")
+        if any(ref.isdigit() for ref in args.ref) and not args.dir:
+            ap.error("reading by number needs --dir")
+        failed = 0
+        for ref in args.ref:
+            try:
+                url = ref
+                if ref.isdigit():
+                    book = json.loads((Path(args.dir) / "news.json").read_text(encoding="utf-8"))
+                    if not 1 <= int(ref) <= len(book):
+                        raise ValueError(f"chỉ mục có {len(book)} tin")
+                    url = book[int(ref) - 1]["url"]
+                text = read(url)
+            except Exception as exc:
+                failed += 1
+                print(f"===== {ref}: KHÔNG ĐỌC ĐƯỢC — {exc}")
+                continue
+            saved = ""
+            if args.dir:
+                stem = ref if ref.isdigit() else re.sub(r"\W+", "-", url.split("//")[-1])[:60]
+                out = Path(args.dir) / f"news_{stem}.txt"
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(text, encoding="utf-8")
+                saved = f" · {out}"
+            cut = f"\n[… còn {len(text) - args.chars:,} ký tự]" if len(text) > args.chars else ""
+            print(f"===== {ref}{saved}\n{text[:args.chars]}{cut}")
+        return 1 if failed else 0
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

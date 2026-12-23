@@ -35,10 +35,11 @@ Theo mục **Compute** của runtime. Đặt `WORKDIR` thành thư mục đã fe
    - **Bán lẻ** (1): [đòn bẩy hoạt động, tồn kho, vốn lưu động](references/retail.md).
    - **May mặc** (23) hoặc có mảng may xuất khẩu trọng yếu: [đơn hàng, biên, vòng quay và dòng tiền](references/apparel.md).
    - **Đa ngành/điện/nước/thiết bị** (5555/13/26/32) hoặc có mảng điện/M&E lớn: [proxy ngành, lãi liên kết, backlog, công suất](references/conglomerate-power.md).
-3. **Đối chiếu:** nếu `tables.md` báo **niên độ** khác năm dương lịch, dùng niên độ cho mọi số lũy kế, năm và kế hoạch, và ghi rõ nhãn kỳ trong báo cáo. Đọc các mục sự kiện quyền, biến động BCTC và cảnh báo. Mở [đối chiếu](references/data-reconciliation.md) khi nhận diện, mốc thời gian, mẫu số P/B hoặc loại quyền chưa khớp. Khi mục nào cần xác nhận ngoài sstock, theo [công bố gốc](references/disclosures.md) và `scripts/disclosures.py` để tìm và đọc BCTC (kể cả PDF scan), nghị quyết và tin doanh nghiệp. Dùng `adjClose` cho mức giá lịch sử.
+3. **Đối chiếu:** nếu `tables.md` báo **niên độ** khác năm dương lịch, dùng niên độ cho mọi số lũy kế, năm và kế hoạch, và ghi rõ nhãn kỳ trong báo cáo. Đọc các mục sự kiện quyền, biến động BCTC và cảnh báo. Mở [đối chiếu](references/data-reconciliation.md) khi nhận diện, mốc thời gian, mẫu số P/B hoặc loại quyền chưa khớp. Dùng `adjClose` cho mức giá lịch sử.
 4. **Phi tài chính:** đọc mục chất lượng lợi nhuận; mở [khung chất lượng](references/nonfinancial-quality.md) khi tiền lệch lợi nhuận, vốn lưu động phình, thiếu chỉ tiêu trọng yếu, hoặc bảng cảnh báo khoản không lặp lại/tiền ròng phụ thuộc định nghĩa. Nếu bảng báo **LCTT quý lệch số năm**, hay chưa đủ kỳ để kiểm tra trong khi CFO là luận điểm chính, theo [cầu nối BCTC gốc](references/cashflow-reconciliation.md) và chạy lại Compute khi có bằng chứng.
+5. **Công bố:** với mọi mã, chạy `scripts/disclosures.py scan <MÃ> "<tên ngắn>" --dir <workdir>/evidence`, đọc bài có thể đổi luận điểm và BCTC/nghị quyết gốc theo [công bố gốc](references/disclosures.md) (kể cả PDF scan).
 
-**Xong khi:** đủ 9 quan sát/giới hạn; mỗi quyền trong 12 tháng, sự kiện BCTC và cảnh báo ảnh hưởng luận điểm đều có trạng thái xác nhận hoặc chưa xác nhận kèm nguồn cần kiểm tra. Chỉ tiêu bị treo không dùng làm bằng chứng.
+**Xong khi:** đủ 9 quan sát/giới hạn; mỗi chủ đề của `scan` có kết quả đã đọc, lý do bỏ qua hoặc "không tìm thấy"; mỗi quyền trong 12 tháng, sự kiện BCTC và cảnh báo ảnh hưởng luận điểm đều có trạng thái xác nhận hoặc chưa xác nhận kèm nguồn cần kiểm tra. Chỉ tiêu bị treo không dùng làm bằng chứng.
 
 ## 4. Đào sâu khi cần
 

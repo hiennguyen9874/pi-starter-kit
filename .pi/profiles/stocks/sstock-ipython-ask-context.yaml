@@ -66,6 +66,6 @@ extra:
         enabled: true
     extensionState:
       contextLimits:
-        anthropic/claude-opus-5-6: 500000
-        anthropic/claude-sonnet-5-6: 500000
-        anthropic/claude-haiku-5-5: 500000
+        anthropic/claude-opus-5-6: 400000
+        anthropic/claude-sonnet-5-6: 400000
+        anthropic/claude-haiku-5-5: 400000

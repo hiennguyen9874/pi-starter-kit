@@ -20,6 +20,7 @@ from sstock_lib import (BIL, Work, atr, axis_series, bounded_window_sum, benchma
 from nonfinancial_quality import cash_and_earnings, one_off_flags
 from cashflow_checks import LABELS as CASH_LABELS, evidence_bridge, fiscal_crosscheck, fiscal_position, fiscal_quarters, fiscal_shift, fiscal_span, reconcile_cash
 from cross_checks import book_basis_check, sector_fundamentals
+from bank_quality import bank_quality, funding_ytd, quality_md
 
 # KPI spec per report structure: (key, series name, preferred chart, kind, better)
 #   kind: "bil" (tỷ đồng, YoY computed) | "pct" (%, change in pp) ; better: "up" | "down" | None
@@ -130,6 +131,7 @@ SERIES_VI.update({"roePct": "ROE", "grossMarginPct": "Biên gộp", "netMarginPc
                   "operating": "LCTT HĐKD", "debt": "Nợ vay", "totalAssets": "Tổng tài sản",
                   "loansSegment": "LN mảng cho vay", "brokerageSegment": "LN mảng môi giới", "fvtplSegment": "LN mảng FVTPL",
                   "roeDerivedPct": "ROE (LNST/VCSH cuối kỳ, tự tính)",
+                  "corePreProvision": "LN trước dự phòng, trừ thu nhập khác",
                   "profitBeforeProvision": "LN trước dự phòng", "creditProvisionExpense": "Chi phí dự phòng"})
 
 
@@ -255,6 +257,18 @@ def ytd_cumulative(frames, structure=None, shift=0):
             continue
         out[name] = {"label": f"{3 * q}T{' niên độ ' if shift else '/'}{y}", "value": s[cur].sum(), "prev": s[prev].sum(),
                      "yoyPct": pct_change(s[cur].sum(), s[prev].sum())}
+    if structure == "bank" and "profitBeforeProvision" in out:
+        # otherIncome is mostly bad-debt recoveries and asset sales (ACB 2026Q3: 617 vs 3 tỷ lifted pre-provision growth 9% -> 20%)
+        pbp, oth = fa_series(frames, "profitBeforeProvision", "profitStructure"), fa_series(frames, "otherIncome", "profitStructure")
+        if pbp is not None and oth is not None:
+            core = pbp - oth
+            y, q = fiscal_position(core.index[-1], shift)
+            cur, prev = fiscal_quarters(y, shift)[:q], fiscal_quarters(y - 1, shift)[:q]
+            if not core.reindex(cur + prev).isna().any():
+                out["corePreProvision"] = {"label": f"{3 * q}T/{y}", "value": core[cur].sum(), "prev": core[prev].sum(),
+                                           "yoyPct": pct_change(core[cur].sum(), core[prev].sum()),
+                                           "qYoYPct": pct_change(core[cur[-1]], core[prev[-1]]),
+                                           "reportedQYoYPct": pct_change(pbp[cur[-1]], pbp[prev[-1]])}
     return out
 
 
@@ -322,6 +336,16 @@ def _rights_issue(action, per, rise, dcap, financing):
             "— chỉ là mô hình TERP, cần công bố để phân biệt quyền mua và ESOP")
 
 
+def _stock_plus_cash(action, rise):
+    """Capital rise r with a factor k above 1+r: the rest is a cash dividend. TERP P/k = (P − D)/(1+r) => D = P(1 − (1+r)/k).
+    ACB 2024–2026 (r 15/15/13%): D ≈ 988 / 1,003 / 685 đ vs 1,000 / 1,000 / 700 declared. Returns đồng/share or None."""
+    k, P = action.get("factor"), action.get("prev_close")
+    if not k or not P or rise < 0.02 or k <= 1 + rise:
+        return None
+    D = P * (1 - (1 + rise) / k) * 1000
+    return D if 150 <= D <= 0.12 * P * 1000 else None
+
+
 def balance_sheet_events(frames, n=8, actions=None, structure="nonfinancial"):
     """Flag coincident asset and capital changes; neither proves a transaction type.
 
@@ -356,16 +380,26 @@ def balance_sheet_events(frames, n=8, actions=None, structure="nonfinancial"):
             rise = dc[per] / cap.shift(1)[per]
             near = [a for a in actions or [] if dc[per] > 0 and _quarter(a["date"]) in (per, _prev_quarter(per))]
             bonus = next((a for a in near if abs((a["factor"] - 1) - rise) <= max(0.25 * rise, 0.01)), None)
-            if bonus:
+            exact = bonus and abs((bonus["factor"] - 1) - rise) <= 0.01
+            # an event already tied to an earlier capital rise stays with it (TCH 2025-08-20 rights vs the 2025Q4 5% bonus)
+            mixed = None if exact else next(((a, D) for a in near if not a.get("matched") and (D := _stock_plus_cash(a, rise)) is not None), None)
+            if mixed:
+                act, D = mixed
+                guess = f"cổ phiếu ~{rise * 100:.0f}% + phần còn lại ~{D:,.0f} đ/cp (cổ tức tiền, hoặc quyền mua cùng ngày)"
+                msg += f"; khớp sự kiện quyền {act['date']} hệ số {act['factor']:.3f} → mô hình TERP: {guess}; cần công bố quyền"
+                act["kind"], act["matched"] = f"gợi ý {guess} theo TERP, vốn tăng {per}", per
+            elif bonus:
                 msg += (f"; khớp sự kiện quyền {bonus['date']} hệ số {bonus['factor']:.3f} → CP thưởng/cổ tức CP "
                         f"~{rise * 100:.0f}% là giả thuyết (cần công bố quyền)")
                 # The capital change strengthens the hypothesis; a separate corporate notice settles the type.
+                bonus["matched"] = per
                 bonus["kind"] = f"gợi ý cổ tức CP/thưởng ~{rise * 100:.0f}% (tương thích {cap_vi.lower()} {per})"
             elif not from_lngpp:  # a rise funded from LNGPP is never a rights issue (HPG 2026Q3: +10% bonus, debt-funded inflow)
                 for a in near:
                     rights = _rights_issue(a, per, rise, dc[per], fin.get(per) if fin is not None else None)
                     if rights:
                         msg += f"; khớp sự kiện quyền {a['date']} hệ số {a['factor']:.3f} → {rights}"
+                        a["matched"] = per
                         a["kind"] = f"{rights} (khớp {cap_vi.lower()} {per})"
                         break
             ev.append(msg)
@@ -471,10 +505,10 @@ def bank_events(frames, n=4):
                 ev.append(f"{per}: nợ xấu đi theo nhóm — " + "; ".join(moves) + " tỷ")
         if "standardLoans" in q and "standardRatioPct" in q:
             cls, tl = q[["standardLoans"] + cols].iloc[-1].sum(), loans.iloc[-1]
-            if tl and cls and cls / tl < 0.97:
+            if tl and cls and cls / tl < 0.98:
                 dq.append(f"standardRatioPct {q['standardRatioPct'].iloc[-1]:.1f}% chia cho totalLoans {tl:,.0f} tỷ, lớn hơn tổng nợ "
                           f"đã phân loại {cls:,.0f} tỷ; nhóm 1 trên nợ đã phân loại = {q['standardLoans'].iloc[-1] / cls * 100:.1f}%. "
-                          "Xu hướng giảm của standardRatioPct là méo mẫu số, đọc chất lượng nợ bằng NPL/nhóm 2")
+                          "Xu hướng giảm của standardRatioPct là méo mẫu số, đọc chất lượng nợ bằng số dư nhóm nợ")
     series = {k: s for k, s in {"npl": g("nplPct"), "llr": g("llrPct"), "prov": g("creditProvisionExpense", "costStructure"),
                                      "loan": g("customerLoans", "asset"), "dep": g("customerDeposits", "capital"),
                                      **{k: g(k, "capital") for k in BANK_FUNDING_VI}}.items() if s is not None}
@@ -799,6 +833,11 @@ def main(workdir, output_dir=None):
                                                   rec["metricSources"].get("investingTTM"))
         if structure == "bank":
             FA["bank_events"], FA["bank_dataQuality"] = bank_events(fq)
+            FA["bankQuality"], FA["bankFunding"] = bank_quality(fq), funding_ytd(fq)
+            label = {"group2": "Nợ nhóm 2", "group2to5": "Nợ nhóm 2–5"}.get(FA["bankQuality"].get("npl2Meaning"), "npl2Pct (chưa rõ nhóm 2 hay 2–5)")
+            for k in FA["kpi"]:
+                if k["series"] == "npl2Pct":
+                    k["label"] = label
         cc = fa_series(fq, "charterCapital", "capital")
         if cc is not None and pd.notna(cc.get(FA["latest_period"])):
             FA["charterCapital_latest"] = float(cc[FA["latest_period"]])
@@ -1062,7 +1101,9 @@ def scorecard(M):
            "Cơ bản & định giá": sum(by.get(k, 0) for k in ("Tăng trưởng", "Chất lượng", "Định giá")),
            "Bối cảnh": by.get("Bối cảnh thị trường & ngành", 0)}
     sensitivity = None
-    ytd_np, ytd_rev = ((FA.get("ytd") or {}).get(k, {}).get("yoyPct") for k in ("netProfitParent", "netRevenue"))
+    fy_ytd = FA.get("ytd") or {}
+    ytd_np = (fy_ytd.get("netProfitParent") or {}).get("yoyPct")
+    ytd_rev = next((fy_ytd[k].get("yoyPct") for k in ("netRevenue", "totalOperatingIncome", "operatingRevenue") if k in fy_ytd), None)
     if ytd_np is not None and ytd_rev is not None:
         alt = tri(ytd_np, 15, 0) + tri(ytd_rev, 10, 0)
         if alt != by.get("Tăng trưởng"):
@@ -1258,6 +1299,10 @@ def tables_md(M):
             L += ["", f"Lũy kế {'niên độ' if fiscal else 'năm'} so với cùng kỳ: " + " · ".join(
                 f"{SERIES_VI.get(k, k)} {v['label']} {fmt(v['value'], 0)} vs {fmt(v['prev'], 0)} ({fmt_signed(v['yoyPct'])})"
                 for k, v in FA["ytd"].items())]
+            core = FA["ytd"].get("corePreProvision") or {}
+            if core.get("qYoYPct") is not None and core.get("reportedQYoYPct") is not None and abs(core["qYoYPct"] - core["reportedQYoYPct"]) >= 5:
+                L += ["", f"> ⚠️ LN trước dự phòng quý {fmt_signed(core['reportedQYoYPct'])} YoY, nhưng {fmt_signed(core['qYoYPct'])} khi bỏ thu nhập khác ở cả hai kỳ: "
+                      "dùng số sau để nói về hoạt động lõi, tra thuyết minh thu hồi nợ/bán tài sản."]
             ttm, yt = (FA.get("derived") or {}).get("netProfitTTMYoYPct"), (FA["ytd"].get("netProfitParent") or {}).get("yoyPct")
             # gap must be material in absolute and relative terms (+90% vs +103% reads the same; +30% vs +18% does not)
             if ttm is not None and yt is not None and abs(ttm - yt) >= max(10, 0.3 * max(abs(ttm), abs(yt))):
@@ -1269,6 +1314,7 @@ def tables_md(M):
             L += ["", "Sự kiện ngân hàng (cần giải thích ở bước 3, xem references/banking.md):"] + [f"- {e}" for e in FA["bank_events"]]
         if FA.get("bank_dataQuality"):
             L += ["", "> ⚠️ Chất lượng dữ liệu (ngân hàng): " + "; ".join(FA["bank_dataQuality"])]
+        L += quality_md(FA.get("bankQuality"), FA.get("bankFunding"))
     if FA.get("annual"):
         A = FA["annual"]
         L += ["", f"## Theo {'niên độ ' + fiscal['span'] if fiscal else 'năm'}", "| Chỉ tiêu | " + " | ".join(A["years"]) + " |", "|---" * (len(A["years"]) + 1) + "|"]
@@ -1317,6 +1363,13 @@ def tables_md(M):
         for p in shown:
             b = "**" if p["symbol"] == meta["symbol"] else ""
             L.append(f"| {b}{p['symbol']}{b} | {p['exchange']} | {fmt(p['marketCapBil'],0)} | {fmt(p['rs3'],0)} | {fmt(p['rs6'],0)} | {p['quadrant']} | {fmt(p['vcr'],2)} | {fmt(p['amfi'],3)} | {fmt(p['gtgdAvg20_bil'],1)} | {fmt(p.get('pe'),1)} | {fmt(p.get('pb'),2)} | {fmt(p.get('roe'),1)} |")
+        own = next((p for p in M["peers"] if p["symbol"] == meta["symbol"]), {})
+        if own.get("pb") and own.get("roe") and own["pb"] > 0:
+            rated = [p for p in M["peers"] if p is not own and (p.get("pb") or 0) > 0 and p.get("roe") is not None]
+            better = [p for p in rated if p["pb"] <= own["pb"] and p["roe"] >= own["roe"] + 1]
+            if rated:
+                L += ["", f"P/B so ROE: {len(better)}/{len(rated)} mã có số liệu vừa có P/B không cao hơn vừa có ROE cao hơn ≥1 điểm %"
+                      + (": " + ", ".join(f"{p['symbol']} ({fmt(p['pb'], 2)}x, {fmt(p['roe'])}%)" for p in better) if better else "") + "."]
         L += ["", "P/E, P/B, ROE lấy từ snapshot nguồn cho các mã vốn hóa gần nhất (không xác nhận mốc phiên); — là chưa lấy hoặc nguồn trống."]
     sr = S.get("rrg")
     if sr:
