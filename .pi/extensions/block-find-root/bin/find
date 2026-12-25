@@ -1,0 +1,53 @@
+#!/bin/sh
+# Wrapper put first on PATH by ../index.ts: refuses to search from the filesystem root.
+
+refuse() {
+	echo "find: searching from / is blocked (it scans the whole filesystem). Search a specific directory instead." >&2
+	exit 1
+}
+
+# Check the starting points: everything after -H/-L/-P/-D/-O and before the expression.
+check() {
+	while [ $# -gt 0 ]; do
+		case $1 in
+			-H | -L | -P | -O*) shift ;;
+			-D) shift; [ $# -gt 0 ] && shift ;;
+			--) shift; break ;;
+			*) break ;;
+		esac
+	done
+
+	starts=0
+	top='
+'
+	while [ $# -gt 0 ]; do
+		case $1 in
+			-* | '(' | '!' | ')' | ,) break ;;
+		esac
+		[ "$(realpath -m -- "$1" 2>/dev/null)" = / ] && refuse
+		top="$top${1%/}
+"
+		starts=$((starts + 1))
+		shift
+	done
+
+	# No starting point means the current directory.
+	if [ "$starts" -eq 0 ]; then
+		[ "$(pwd -P)" = / ] && refuse
+		return
+	fi
+
+	# `find /*` arrives already expanded by the shell.
+	for entry in /*; do
+		case $top in
+			*"
+$entry
+"*) ;;
+			*) return ;;
+		esac
+	done
+	refuse
+}
+
+check "$@"
+exec /usr/bin/find "$@"
