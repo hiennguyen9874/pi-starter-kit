@@ -29,6 +29,7 @@
     "-builtin:tool-search",
     "-builtin:llama.cpp",
     "./extensions/command-history/index.ts",
+    "./extensions/confirm-interrupt.ts",
     "./extensions/inline-bash.ts",
     "./extensions/profile/index.ts",
     "./extensions/pi-documentation.ts",
