@@ -41,6 +41,7 @@
     "./extensions/context-limit.ts",
     "./extensions/rewrite-system-intro.ts",
     "./extensions/sleep.ts",
+    "./extensions/retry.ts",
     "./extensions/block-find-root/index.ts",
     "-./extensions/dump-system-prompt.ts",
     "-./extensions/permission-gate.ts",
