@@ -189,7 +189,7 @@
       "noticeThreshold": 0.75,
       "collapse": true,
       "list": true,
-      "meter": "auto"
+      "meter": "true"
     }
   }
 }
