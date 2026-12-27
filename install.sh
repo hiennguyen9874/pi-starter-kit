@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
   printf '%s\n' 'Usage: ./install.sh' \
-    'Set up .pi in the current project and install pi-profile.' \
+    'Set up .pi in the current project and install pi-profile with its Zsh completion.' \
     'Pi itself is not installed; install it separately before running pi-profile.'
 }
 
@@ -18,6 +18,7 @@ fi
 
 marker='# Launcher from pi-starter-kit'
 launcher=''
+root=''
 if [[ -n "${BASH_SOURCE[0]:-}" ]]; then
   root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
   launcher="$root/bin/pi-profile"
@@ -26,6 +27,10 @@ project=$(pwd -P)
 project_pi="$project/.pi"
 bin_dir="${HOME:?HOME must be set}/.local/bin"
 target="$bin_dir/pi-profile"
+completion_marker='# Zsh completion from pi-starter-kit'
+completion="${root:+$root/completions/_pi-profile}"
+completion_dir="${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions"
+completion_target="$completion_dir/_pi-profile"
 
 if [[ -e "$target" || -L "$target" ]]; then
   if [[ -L "$target" || ! -f "$target" ]] || ! grep -Fxq "$marker" "$target"; then
@@ -54,6 +59,9 @@ done
 config_source="$project_pi"
 if [[ ! -f "$launcher" ]] || "$setup_pi"; then
   archive_entries=(pi-starter-kit-main/bin/pi-profile)
+  if [[ ! -f "$launcher" ]]; then
+    archive_entries+=(pi-starter-kit-main/completions/_pi-profile)
+  fi
   if "$setup_pi"; then
     # Stage beside .pi so the completed directory can be moved into place at once.
     stage=$(mktemp -d -- "$project/.pi-setup.XXXXXX")
@@ -69,6 +77,7 @@ if [[ ! -f "$launcher" ]] || "$setup_pi"; then
     --no-same-owner --no-same-permissions -- "${archive_entries[@]}"
   if [[ ! -f "$launcher" ]]; then
     launcher="$stage/bin/pi-profile"
+    completion="$stage/completions/_pi-profile"
   fi
 fi
 
@@ -98,6 +107,19 @@ if [[ ! "$launcher" -ef "$target" ]]; then
   install -m 0755 -T -- "$launcher" "$target"
 fi
 printf 'Installed %s\n' "$target"
+
+if command -v zsh >/dev/null && [[ -f "$completion" ]]; then
+  if [[ -e "$completion_target" || -L "$completion_target" ]] &&
+    { [[ -L "$completion_target" || ! -f "$completion_target" ]] || ! grep -Fxq "$completion_marker" "$completion_target"; }; then
+    printf 'Skipped Zsh completion: %s was not installed by this script.\n' "$completion_target" >&2
+  else
+    install -d -- "$completion_dir"
+    install -m 0644 -T -- "$completion" "$completion_target"
+    printf 'Installed %s\n' "$completion_target"
+    printf '%s\n' 'For Zsh tab completion, make sure this line is in ~/.zshrc before compinit, then restart Zsh:' \
+      "  fpath=(\"$completion_dir\" \$fpath)"
+  fi
+fi
 
 case ":${PATH:-}:" in
   *":$bin_dir:"*) ;;

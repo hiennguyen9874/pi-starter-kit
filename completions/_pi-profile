@@ -1,0 +1,20 @@
+#compdef pi-profile
+# Zsh completion from pi-starter-kit
+
+_pi-profile() {
+  local -a names expl
+  if (( CURRENT == 2 )); then
+    # Same rules as collectProfileFiles in .pi/extensions/profile/profile-config.ts.
+    names=(.pi/profiles/[^_]*.yaml(N.:r) .pi/profiles/[^_]*/[^_]*.yaml(N.:r))
+    names=(${names#.pi/profiles/})
+    if (( ! $#names )); then
+      _message 'no .pi/profiles in the current directory'
+      return 1
+    fi
+    _wanted profiles expl 'pi profile' compadd -a names
+  else
+    _default
+  fi
+}
+
+_pi-profile "$@"

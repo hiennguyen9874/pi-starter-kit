@@ -129,6 +129,24 @@ If `~/.local/bin` is not on `PATH`, run this or add it to `~/.bashrc` or `~/.zsh
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
+### Zsh tab completion
+
+If Zsh is installed, the installer also copies a completion file to `~/.local/share/zsh/site-functions/` (or the equivalent under `$XDG_DATA_HOME`). It does not edit your `~/.zshrc`. Add this line **before** `compinit` runs:
+
+```zsh
+fpath=("${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions" $fpath)
+```
+
+If `~/.zshrc` does not run `compinit` yet, also add `autoload -Uz compinit && compinit` after it. Restart Zsh with `exec zsh`. If completion does not appear, delete your `zcompdump` cache file and restart again.
+
+From a project root, `pi-profile <Tab>` lists the profiles in `.pi/profiles`. With [fzf-tab](https://github.com/Aloxaf/fzf-tab), you can also preview each profile:
+
+```zsh
+zstyle ':fzf-tab:complete:pi-profile:*' fzf-preview 'cat .pi/profiles/$word.yaml'
+```
+
+### Run a profile
+
 Once Pi is installed, run a profile from your project root:
 
 ```bash
