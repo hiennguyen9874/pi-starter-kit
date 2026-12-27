@@ -58,7 +58,7 @@ Source files and user-level Pi configuration are still shared. To keep `-c` and 
 - `.pi/profiles/` and `.pi/profiles.json` — workflow profiles and the default profile.
 - `.pi/extensions/` — local TypeScript extensions, including the profile manager.
 - `.pi/skills/` and `.pi/prompts/` — reusable instructions and prompt templates.
-- `.pi/agents/` — subagent definitions; see its [README](.pi/agents/README.md) for configuration details.
+- `.pi/agents-base/` — subagent definitions; see its [README](.pi/agents-base/README.md) for configuration details. The active profile generates `.pi/agents/` from it, so edit only `agents-base`.
 - `.pi/guidelines/` — behavioral guidelines used by profiles.
 - `.pi/mcp.base.json` — base MCP server definitions.
 

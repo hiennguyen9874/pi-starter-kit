@@ -29,6 +29,8 @@ skillsEnable:
 skillsDisable: []
 promptsEnable:
   - plan-prune-comments
+agentsEnable:
+  - comment-sicko
 mcpServersEnable: []
 mcpServersDisable:
   - exa

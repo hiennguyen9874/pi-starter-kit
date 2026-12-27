@@ -4,7 +4,7 @@ A profile selects resources and settings for a workflow, such as implementation,
 review, or read-only exploration. The profile extension applies its configuration
 on top of [`.pi/settings.base.json`](../settings.base.json) and
 [`.pi/mcp.base.json`](../mcp.base.json). Profiles can filter skills, prompt
-templates, and MCP servers; enable or disable packages and extensions; and
+templates, subagents, and MCP servers; enable or disable packages and extensions; and
 configure behavioral guidelines and other settings. See the existing profiles in
 this directory for examples.
 
@@ -64,13 +64,14 @@ All fields are optional; resource lists are arrays of strings.
 | --- | --- |
 | `skillsEnable`, `skillsDisable` | Filter skills by name or exact project skill path. |
 | `promptsEnable`, `promptsDisable` | Filter prompt templates by name. |
+| `agentsEnable`, `agentsDisable` | Filter subagents (`pi-subagents-lite`) by their frontmatter `name`, case-insensitively. |
 | `mcpServersEnable`, `mcpServersDisable` | Filter MCP servers by name from the baseline configuration. |
 | `packagesEnable`, `packagesDisable` | Overlay package entries from the baseline settings, using package source strings. |
 | `extensionsEnable`, `extensionsDisable` | Overlay extension entries from the baseline settings, using paths or sources as in settings. |
 | `extensionState.behavioralGuidelines` | Control guideline injection with `enabled`, `sections`, `include`, and `useDefaults`. Section names come from [`.pi/guidelines/guidelines.yaml`](../guidelines/guidelines.yaml). |
 | `extra.override` | Deep-merge arbitrary settings into the generated settings, for example extension-specific settings. |
 
-For skills, prompts, and MCP servers, an absent or empty enable list allows all
+For skills, prompts, subagents, and MCP servers, an absent or empty enable list allows all
 unless disabled; a nonempty enable list is an allow-list. `"*"` in an enable list
 allows all, while `"*"` in a disable list disables all. Disable entries take
 precedence, with the `alwaysSkills` exception below. Quote `"*"` in YAML. Package and extension lists instead overlay the
@@ -82,6 +83,24 @@ baseline exists, `.pi/mcp.json`, as well as local profile state. Edit the base
 files rather than relying on generated output for persistent configuration. A
 profile controls resources but does not inherit from another profile; copy an
 existing YAML file if you want a starting point.
+
+## Enable or disable subagents
+
+```yaml
+agentsEnable:
+  - Spec-Review
+  - Standards-Review
+```
+
+Activating a profile generates `.pi/agents/` (ignored by Git) from
+[`.pi/agents-base/`](../agents-base). Edit agents only in `agents-base`; generated
+copies are overwritten. Files you add to `.pi/agents/` under other names are kept.
+A disabled agent is written as a hidden stub, which also hides the built-in
+`general-purpose` and `Explore`. Calls to a disabled agent are blocked, including
+calls that omit `agent`, because those run `general-purpose`.
+
+These fields do not enable the subagent extension itself: list
+`npm:pi-subagents-lite` in `packagesEnable`.
 
 ## Select between skills with the same name
 

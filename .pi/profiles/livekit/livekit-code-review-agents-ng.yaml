@@ -10,6 +10,9 @@ skillsEnable:
   - writing-livekit-scenarios
 skillsDisable: []
 promptsDisable: ["*"]
+agentsEnable:
+  - Spec-Review
+  - Standards-Review
 mcpServersEnable: []
 mcpServersDisable:
   - exa

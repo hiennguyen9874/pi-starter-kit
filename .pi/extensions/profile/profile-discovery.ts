@@ -98,6 +98,12 @@ export function summarizeProfile(name: string, profile: ProfileDefinition): stri
   if (profile.promptsDisable?.length) {
     parts.push(`prompts -${profile.promptsDisable.join(", ")}`);
   }
+  if (profile.agentsEnable?.length) {
+    parts.push(`agents +${profile.agentsEnable.join(", ")}`);
+  }
+  if (profile.agentsDisable?.length) {
+    parts.push(`agents -${profile.agentsDisable.join(", ")}`);
+  }
   if (profile.mcpServersEnable?.length) {
     parts.push(`mcp +${profile.mcpServersEnable.join(", ")}`);
   }

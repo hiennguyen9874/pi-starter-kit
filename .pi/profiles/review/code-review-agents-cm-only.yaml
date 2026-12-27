@@ -5,6 +5,9 @@ promptsEnable:
   - fix
   - commit-after-review
   - review
+agentsEnable:
+  - Spec-Review
+  - Standards-Review
 mcpServersEnable: []
 mcpServersDisable:
   - exa

@@ -4,6 +4,9 @@ Thư mục này chứa định nghĩa **custom agent** cho extension
 [`pi-subagents-lite`](https://github.com/AlexParamonov/pi-subagents-lite).
 Mỗi file `.md` là một loại agent: **frontmatter** là cấu hình, **phần thân** là system prompt.
 
+> Chỉ sửa agent trong `.pi/agents-base/`. Extension profile sinh `.pi/agents/` (git bỏ qua) từ thư mục này
+> mỗi khi kích hoạt profile và ghi đè các bản sao ở đó.
+>
 > File `README.md` này không có `name` trong frontmatter nên extension tự bỏ qua, không bị coi là agent.
 
 ## 1. Cài đặt và bật extension
@@ -27,13 +30,22 @@ packagesDisable:
 
 Profile không cần subagent thì để `npm:pi-subagents-lite` trong `packagesDisable`.
 
+Bật/tắt từng agent theo `name` trong profile (không khai báo thì bật tất cả, disable thắng enable):
+
+```yaml
+agentsEnable: [Spec-Review, Standards-Review]   # chỉ bật các agent này
+agentsDisable: [comment-sicko]                  # hoặc: bật tất cả trừ agent này
+```
+
+Agent bị tắt được ẩn khỏi tool `Agent` và bị chặn khi gọi, kể cả `general-purpose` và `Explore` built-in.
+
 ## 2. Vị trí file agent
 
 Thứ tự ưu tiên khi trùng tên (cao → thấp):
 
 | Vị trí | Phạm vi |
 |---|---|
-| `.pi/agents/` | Project (thư mục này) |
+| `.pi/agents/` | Project (sinh từ thư mục này) |
 | `.agents/agents/` | Shared |
 | `~/.pi/agent/agents/` | Global (user) |
 | Built-in | `general-purpose`, `Explore` |
@@ -161,7 +173,7 @@ tương đương: load extension codemode và `codemode.mode: only`). Frontmatte
 đặt mode này. `bash` và codemode không phải sandbox: chỉ đọc là quy tắc trong prompt,
 không phải bảo vệ cưỡng chế.
 
-Tắt agent built-in: `/agents`, hoặc đặt `disableDefaultAgents` trong config global.
+Tắt agent built-in: `agentsDisable` trong profile, `/agents`, hoặc đặt `disableDefaultAgents` trong config global.
 
 ## 6. Cấu hình extension (không nằm trong frontmatter)
 

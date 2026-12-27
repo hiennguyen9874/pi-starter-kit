@@ -6,6 +6,8 @@ skillsEnable:
 promptsEnable:
   - implement
   - commit-after-implement
+agentsDisable:
+  - comment-sicko
 mcpServersEnable: []
 mcpServersDisable:
   - exa

@@ -9,6 +9,8 @@ skillsEnable:
   - skills/mattpocock/to-tickets
 promptsDisable:
   - "*"
+agentsDisable:
+  - comment-sicko
 mcpServersDisable:
   - "*"
   - exa

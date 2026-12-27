@@ -18,6 +18,7 @@ import {
 } from "./profile-discovery.ts";
 import { createProfilePolicy, normalizeSkillSelector, PROFILE_WILDCARD, type ProfileDefinition, type ProfilePolicy } from "./profile-policy.ts";
 import {
+  loadProfileKnownAgentNames,
   loadProfileKnownMcpServerNames,
   loadProfileKnownPromptNames,
   loadProfileKnownSkillNames,
@@ -144,6 +145,12 @@ export function isBlockedMcpRequest(input: { connect?: unknown; server?: unknown
   return { blocked: false };
 }
 
+/** Without an `agent` argument the Agent tool spawns general-purpose, even when that agent is hidden. */
+export function isBlockedAgentRequest(input: { agent?: unknown }, policy?: ProfilePolicy): { blocked: boolean; agent: string } {
+  const agent = typeof input.agent === "string" && input.agent ? input.agent : "general-purpose";
+  return { blocked: policy ? !policy.isAgentAllowed(agent) : false, agent };
+}
+
 export function filterMcpResultText(text: string, disallowedServers: string[]): string {
   let filtered = text;
   for (const server of disallowedServers) {
@@ -198,6 +205,7 @@ export function validateProfileReferences(
   knownSkills: string[],
   knownPrompts: string[],
   knownServers: string[],
+  knownAgents: string[] = [],
 ): string[] {
   const warnings: string[] = [];
   const knownSkillSet = new Set(knownSkills);
@@ -231,6 +239,15 @@ export function validateProfileReferences(
     }
   }
 
+  if (knownAgents.length > 0) {
+    const knownAgentSet = new Set(knownAgents.map((name) => name.toLowerCase()));
+    for (const agent of [...(profile.agentsEnable ?? []), ...(profile.agentsDisable ?? [])]) {
+      if (agent !== PROFILE_WILDCARD && !knownAgentSet.has(agent.toLowerCase())) {
+        warnings.push(`Unknown agent: ${agent}`);
+      }
+    }
+  }
+
   return [...new Set(warnings)];
 }
 
@@ -244,6 +261,7 @@ export function buildProfileExplanation(input: {
   knownSkills: string[];
   knownPrompts: string[];
   knownMcpServers: string[];
+  knownAgents?: string[];
   resourcesRequireReload: boolean;
 }): string {
   if (!input.activeProfileName || !input.activeProfile) {
@@ -255,6 +273,7 @@ export function buildProfileExplanation(input: {
     input.knownSkills,
     input.knownPrompts,
     input.knownMcpServers,
+    input.knownAgents,
   );
   const lines = [
     `Active profile: ${input.activeProfileName}`,
@@ -263,6 +282,8 @@ export function buildProfileExplanation(input: {
     `Skills disabled: ${formatList(input.activeProfile.skillsDisable)}`,
     `Prompts enabled: ${formatList(input.activeProfile.promptsEnable, "all unless disabled")}`,
     `Prompts disabled: ${formatList(input.activeProfile.promptsDisable)}`,
+    `Agents enabled: ${formatList(input.activeProfile.agentsEnable, "all unless disabled")}`,
+    `Agents disabled: ${formatList(input.activeProfile.agentsDisable)}`,
     `MCP servers enabled: ${formatList(input.activeProfile.mcpServersEnable, "all unless disabled")}`,
     `MCP servers disabled: ${formatList(input.activeProfile.mcpServersDisable)}`,
     `Behavioral guidelines: ${input.activeProfile.extensionState?.behavioralGuidelines?.enabled === false ? "off" : "on"}`,
@@ -319,8 +340,9 @@ function notifyValidationWarnings(
   knownSkills: string[],
   knownPrompts: string[],
   knownServers: string[],
+  knownAgents: string[] = [],
 ): void {
-  const warnings = validateProfileReferences(profile, knownSkills, knownPrompts, knownServers);
+  const warnings = validateProfileReferences(profile, knownSkills, knownPrompts, knownServers, knownAgents);
   if (warnings.length > 0) {
     ctx.ui.notify(`Profile "${profileName}" warnings:\n${warnings.join("\n")}`, "warning");
   }
@@ -344,8 +366,9 @@ function notifyNonSkillValidationWarnings(
   knownSkills: string[],
   knownPrompts: string[],
   knownServers: string[],
+  knownAgents: string[] = [],
 ): void {
-  const warnings = validateProfileReferences(profile, knownSkills, knownPrompts, knownServers).filter(
+  const warnings = validateProfileReferences(profile, knownSkills, knownPrompts, knownServers, knownAgents).filter(
     (warning) => !warning.startsWith("Unknown skill:"),
   );
   if (warnings.length > 0) {
@@ -372,6 +395,7 @@ export default function profileExtension(pi: ExtensionAPI): void {
     knownSkills: string[];
     knownPrompts: string[];
     knownMcpServers: string[];
+    knownAgents: string[];
     activeProfileName?: string;
     activeProfile?: ProfileDefinition;
     activePolicy?: ProfilePolicy;
@@ -385,6 +409,7 @@ export default function profileExtension(pi: ExtensionAPI): void {
     knownSkills: [],
     knownPrompts: [],
     knownMcpServers: [],
+    knownAgents: [],
     warnedAboutDirectMcpTools: false,
     warnedAboutMissingGuidelinesMarker: false,
     resourcesRequireReload: false,
@@ -415,7 +440,7 @@ export default function profileExtension(pi: ExtensionAPI): void {
     updateStatus(ctx, name);
     // Defer skill warnings to before_agent_start (full loaded-skills list).
     // Warn about prompts/MCP immediately since those known-lists are complete.
-    notifyNonSkillValidationWarnings(ctx, name, profile, state.knownSkills, state.knownPrompts, state.knownMcpServers);
+    notifyNonSkillValidationWarnings(ctx, name, profile, state.knownSkills, state.knownPrompts, state.knownMcpServers, state.knownAgents);
   }
 
   function persistProfileState(cwd?: string): void {
@@ -437,7 +462,7 @@ export default function profileExtension(pi: ExtensionAPI): void {
   });
 
   pi.registerFlag("sync-profile-system", {
-    description: "Sync .pi/settings.base.json and .pi/mcp.base.json into runtime .pi config files",
+    description: "Sync .pi/settings.base.json, .pi/mcp.base.json, and .pi/agents-base into runtime .pi config files",
     type: "boolean",
     default: false,
   });
@@ -470,6 +495,7 @@ export default function profileExtension(pi: ExtensionAPI): void {
               knownSkills: state.knownSkills,
               knownPrompts: state.knownPrompts,
               knownMcpServers: state.knownMcpServers,
+              knownAgents: state.knownAgents,
               resourcesRequireReload: state.resourcesRequireReload,
             }),
             "info",
@@ -589,6 +615,7 @@ export default function profileExtension(pi: ExtensionAPI): void {
         "Synced profile system resources from base files.",
         `settings.json: ${syncResult.settingsChanged ? "updated" : "unchanged"}`,
         `mcp.json: ${syncResult.mcpChanged ? "updated" : "unchanged"}`,
+        `agents: ${syncResult.agentsChanged ? "updated" : "unchanged"}`,
       ];
       writeSync(1, `${lines.join("\n")}\n`);
       process.exit(0);
@@ -596,7 +623,7 @@ export default function profileExtension(pi: ExtensionAPI): void {
 
     const syncUnprofiledBaseResources = () => {
       const syncResult = syncBaseSystemResources(ctx.cwd);
-      if (syncResult.settingsChanged || syncResult.mcpChanged) {
+      if (syncResult.settingsChanged || syncResult.mcpChanged || syncResult.agentsChanged) {
         ctx.ui.notify("Synced profile system resources from base files", "info");
       }
     };
@@ -608,6 +635,7 @@ export default function profileExtension(pi: ExtensionAPI): void {
     );
     state.knownPrompts = loadProfileKnownPromptNames(ctx.cwd);
     state.knownMcpServers = loadProfileKnownMcpServerNames(ctx.cwd);
+    state.knownAgents = loadProfileKnownAgentNames(ctx.cwd);
     state.warnedAboutDirectMcpTools = false;
     state.warnedAboutMissingGuidelinesMarker = false;
     state.resourcesRequireReload = false;
@@ -665,7 +693,7 @@ export default function profileExtension(pi: ExtensionAPI): void {
 
     if (selection.name && state.activeProfile) {
       const syncResult = syncProfileResources(ctx.cwd, selection.name, state.activeProfile);
-      state.resourcesRequireReload = syncResult.settingsChanged || syncResult.mcpChanged;
+      state.resourcesRequireReload = syncResult.settingsChanged || syncResult.mcpChanged || syncResult.agentsChanged;
 
       if (state.resourcesRequireReload) {
         ctx.ui.notify(
@@ -698,6 +726,19 @@ export default function profileExtension(pi: ExtensionAPI): void {
   });
 
   pi.on("tool_call", async (event) => {
+    if (event.toolName === "Agent") {
+      const { blocked, agent } = isBlockedAgentRequest(event.input as { agent?: unknown }, state.activePolicy);
+      if (!blocked) {
+        return;
+      }
+
+      const available = state.knownAgents.filter((name) => state.activePolicy?.isAgentAllowed(name));
+      return {
+        block: true,
+        reason: `Agent "${agent}" is disabled by profile "${state.activeProfileName ?? "unknown"}". Available agents: ${formatList(available)}`,
+      };
+    }
+
     if (event.toolName !== "mcp") {
       return;
     }
@@ -753,6 +794,7 @@ export default function profileExtension(pi: ExtensionAPI): void {
       state.knownSkills,
       state.knownPrompts,
       state.knownMcpServers,
+      state.knownAgents,
     );
     const validationKey = `${state.activeProfileName}\0${warnings.join("\0")}`;
     if (warnings.length > 0 && state.lastSkillValidationKey !== validationKey) {

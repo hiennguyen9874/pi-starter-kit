@@ -2,6 +2,8 @@ skillsEnable: []
 skillsDisable: ["*"]
 promptsEnable:
   - agent-instructions
+agentsDisable:
+  - comment-sicko
 mcpServersEnable: []
 mcpServersDisable:
   - exa

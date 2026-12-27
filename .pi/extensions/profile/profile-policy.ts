@@ -17,6 +17,8 @@ export interface ProfileDefinition {
   skillsDisable?: string[];
   promptsEnable?: string[];
   promptsDisable?: string[];
+  agentsEnable?: string[];
+  agentsDisable?: string[];
   mcpServersEnable?: string[];
   mcpServersDisable?: string[];
   packagesEnable?: string[];
@@ -33,6 +35,7 @@ export interface ProfilePolicy {
   hasMcpAllowList: boolean;
   isSkillAllowed(name: string, path?: string): boolean;
   isPromptAllowed(name: string): boolean;
+  isAgentAllowed(name: string): boolean;
   isMcpServerAllowed(name: string): boolean;
 }
 
@@ -93,6 +96,9 @@ export function createProfilePolicy(profile: ProfileDefinition = {}): ProfilePol
   const mcpDisabledSet = new Set(profile.mcpServersDisable ?? []);
   const promptEnabledSet = new Set(profile.promptsEnable ?? []);
   const promptDisabledSet = new Set(profile.promptsDisable ?? []);
+  // pi-subagents-lite resolves agent names case-insensitively, so match them the same way.
+  const agentEnabledSet = new Set((profile.agentsEnable ?? []).map((name) => name.toLowerCase()));
+  const agentDisabledSet = new Set((profile.agentsDisable ?? []).map((name) => name.toLowerCase()));
 
   return {
     hasSkillAllowList: skillPolicy.hasAllowList,
@@ -103,6 +109,9 @@ export function createProfilePolicy(profile: ProfileDefinition = {}): ProfilePol
     },
     isPromptAllowed(name: string) {
       return isAllowed(name, promptEnabledSet, promptDisabledSet);
+    },
+    isAgentAllowed(name: string) {
+      return isAllowed(name.toLowerCase(), agentEnabledSet, agentDisabledSet);
     },
     isMcpServerAllowed(name: string) {
       return isAllowed(name, mcpEnabledSet, mcpDisabledSet);

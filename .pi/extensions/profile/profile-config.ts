@@ -23,6 +23,8 @@ const LIST_FIELDS = [
   "skillsDisable",
   "promptsEnable",
   "promptsDisable",
+  "agentsEnable",
+  "agentsDisable",
   "mcpServersEnable",
   "mcpServersDisable",
   "packagesEnable",

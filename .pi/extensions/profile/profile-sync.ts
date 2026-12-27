@@ -1,7 +1,10 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 
-import { createSkillPolicy, normalizeSkillSelector, PROFILE_WILDCARD, type ProfileDefinition } from "./profile-policy.ts";
+import { createProfilePolicy, createSkillPolicy, normalizeSkillSelector, PROFILE_WILDCARD, type ProfileDefinition } from "./profile-policy.ts";
+
+// Built into pi-subagents-lite: they exist even without a Markdown file.
+const BUILTIN_AGENT_NAMES = ["general-purpose", "Explore"];
 
 interface JsonObject {
   [key: string]: unknown;
@@ -12,12 +15,14 @@ interface ManagedProfileState {
   managedPromptEntries?: string[];
   managedPackageEntries?: string[];
   managedExtensionEntries?: string[];
+  managedAgentFiles?: string[];
 }
 
 export interface SyncProfileResourcesResult {
   changed: boolean;
   settingsChanged: boolean;
   mcpChanged: boolean;
+  agentsChanged: boolean;
 }
 
 interface ProjectSkillResource {
@@ -122,15 +127,22 @@ function readManagedState(cwd: string): ManagedProfileState {
     managedExtensionEntries: Array.isArray(parsed.managedExtensionEntries)
       ? parsed.managedExtensionEntries.filter((entry): entry is string => typeof entry === "string")
       : [],
+    managedAgentFiles: Array.isArray(parsed.managedAgentFiles)
+      ? parsed.managedAgentFiles.filter((entry): entry is string => typeof entry === "string")
+      : [],
   };
+}
+
+function extractFrontmatterName(content: string): string | undefined {
+  const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---/m)?.[1]?.match(/(?:^|\r?\n)name:\s*([^\r\n]+)/);
+  return match?.[1]?.trim().replace(/^['"]|['"]$/g, "") || undefined;
 }
 
 function extractSkillName(skillFilePath: string): string {
   try {
-    const content = readFileSync(skillFilePath, "utf8");
-    const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---/m)?.[1]?.match(/(?:^|\r?\n)name:\s*([^\r\n]+)/);
-    if (match?.[1]) {
-      return match[1].trim().replace(/^['"]|['"]$/g, "");
+    const name = extractFrontmatterName(readFileSync(skillFilePath, "utf8"));
+    if (name) {
+      return name;
     }
   } catch {
     // Ignore parse failures and fall back to directory name.
@@ -215,6 +227,80 @@ function loadProjectPromptResources(cwd: string): ProjectSkillResource[] {
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function getAgentsBaseDir(cwd: string): string {
+  return join(getPiDir(cwd), "agents-base");
+}
+
+function getAgentsDir(cwd: string): string {
+  return join(getPiDir(cwd), "agents");
+}
+
+/** Agent definitions in a directory; Markdown without a frontmatter name (e.g. README.md) is not an agent. */
+function loadAgentFiles(dir: string): Array<{ file: string; name: string; content: string }> {
+  if (!existsSync(dir)) {
+    return [];
+  }
+
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+    .flatMap((entry) => {
+      const content = readFileSync(join(dir, entry.name), "utf8");
+      // Frontmatter must open the file; README.md contains an example block further down.
+      const name = content.startsWith("---") ? extractFrontmatterName(content) : undefined;
+      return name ? [{ file: entry.name, name, content }] : [];
+    });
+}
+
+/**
+ * Generates .pi/agents from .pi/agents-base. A disabled agent becomes a hidden
+ * stub rather than a missing file, because a missing file would expose the
+ * built-in or user-level agent of the same name.
+ *
+ * Files in .pi/agents that this function did not generate are kept. Without
+ * .pi/agents-base, .pi/agents is left untouched.
+ */
+function syncAgentFiles(cwd: string, profile: ProfileDefinition, previousFiles: string[]): { changed: boolean; files: string[] } {
+  if (!existsSync(getAgentsBaseDir(cwd))) {
+    return { changed: false, files: previousFiles };
+  }
+
+  const agentsDir = getAgentsDir(cwd);
+  const policy = createProfilePolicy(profile);
+  const hiddenStub = (name: string) => `---\nname: ${JSON.stringify(name)}\nhidden: true\n---\n`;
+  const sources = loadAgentFiles(getAgentsBaseDir(cwd));
+  const nextFiles = new Map<string, string>();
+
+  for (const { file, name, content } of sources) {
+    nextFiles.set(file, policy.isAgentAllowed(name) ? content : hiddenStub(name));
+  }
+  for (const name of BUILTIN_AGENT_NAMES) {
+    const file = `${name}.md`;
+    const isUserFile = existsSync(join(agentsDir, file)) && !previousFiles.includes(file);
+    if (!policy.isAgentAllowed(name) && !sources.some((source) => source.name === name) && !nextFiles.has(file) && !isUserFile) {
+      nextFiles.set(file, hiddenStub(name));
+    }
+  }
+
+  let changed = false;
+  mkdirSync(agentsDir, { recursive: true });
+  for (const file of previousFiles) {
+    const path = join(agentsDir, basename(file));
+    if (!nextFiles.has(file) && existsSync(path)) {
+      rmSync(path);
+      changed = true;
+    }
+  }
+  for (const [file, content] of nextFiles) {
+    const path = join(agentsDir, file);
+    if (!existsSync(path) || readFileSync(path, "utf8") !== content) {
+      writeFileSync(path, content);
+      changed = true;
+    }
+  }
+
+  return { changed, files: [...nextFiles.keys()].sort() };
 }
 
 function buildManagedSettingEntries(defaultEntries: string[], enabled: string[] = [], disabled: string[] = []): string[] {
@@ -394,6 +480,12 @@ export function loadProfileKnownSkillNames(cwd: string): string[] {
 export function loadProfileKnownPromptNames(cwd: string): string[] {
   return dedupeSorted(loadProjectPromptResources(cwd).map((prompt) => prompt.name));
 }
+
+export function loadProfileKnownAgentNames(cwd: string): string[] {
+  const agents = [...loadAgentFiles(getAgentsBaseDir(cwd)), ...loadAgentFiles(getAgentsDir(cwd))];
+  return dedupeSorted([...BUILTIN_AGENT_NAMES, ...agents.map((agent) => agent.name)]);
+}
+
 export function loadProfileKnownMcpServerNames(cwd: string): string[] {
   const source = readJsonObject(getMcpBasePath(cwd)) ?? readJsonObject(getMcpPath(cwd));
   const servers = isObject(source?.mcpServers) ? source.mcpServers : {};
@@ -429,7 +521,7 @@ export function syncBaseSettings(cwd: string): boolean {
   return writeJsonObject(getSettingsPath(cwd), merged);
 }
 
-export function syncBaseSystemResources(cwd: string): { settingsChanged: boolean; mcpChanged: boolean } {
+export function syncBaseSystemResources(cwd: string): { settingsChanged: boolean; mcpChanged: boolean; agentsChanged: boolean } {
   mkdirSync(getLocalStateDir(cwd), { recursive: true });
 
   const settingsChanged = syncBaseSettings(cwd);
@@ -446,7 +538,11 @@ export function syncBaseSystemResources(cwd: string): { settingsChanged: boolean
     mcpChanged = writeJsonObject(getMcpPath(cwd), mergedMcp);
   }
 
-  return { settingsChanged, mcpChanged };
+  const managedState = readManagedState(cwd);
+  const agents = syncAgentFiles(cwd, {}, managedState.managedAgentFiles ?? []);
+  writeJsonObject(getManagedStatePath(cwd), { ...managedState, managedAgentFiles: agents.files });
+
+  return { settingsChanged, mcpChanged, agentsChanged: agents.changed };
 }
 
 export function syncProfileResources(cwd: string, profileName: string, profile: ProfileDefinition): SyncProfileResourcesResult {
@@ -505,17 +601,21 @@ export function syncProfileResources(cwd: string, profileName: string, profile: 
     mcpChanged = writeJsonObject(getMcpPath(cwd), filterMcpConfig(mcpBaseline, profile));
   }
 
+  const agents = syncAgentFiles(cwd, profile, managedState.managedAgentFiles ?? []);
+
   const persistedChanged = writePersistedProfileName(cwd, profileName);
   const managedStateChanged = writeJsonObject(getManagedStatePath(cwd), {
     managedSkillEntries: nextManagedSkillEntries,
     managedPromptEntries: nextManagedPromptEntries,
     managedPackageEntries: nextManagedPackageEntries,
     managedExtensionEntries: nextManagedExtensionEntries,
+    managedAgentFiles: agents.files,
   });
 
   return {
-    changed: persistedChanged || settingsChanged || mcpChanged || managedStateChanged,
+    changed: persistedChanged || settingsChanged || mcpChanged || agents.changed || managedStateChanged,
     settingsChanged,
     mcpChanged,
+    agentsChanged: agents.changed,
   };
 }

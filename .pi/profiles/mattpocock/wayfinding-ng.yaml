@@ -8,6 +8,8 @@ skillsEnable:
   - skills/mattpocock/to-spec
   - skills/mattpocock/to-tickets
 promptsDisable: ["*"]
+agentsDisable:
+  - comment-sicko
 mcpServersDisable: ["*"]
 extensionState:
   behavioralGuidelines:

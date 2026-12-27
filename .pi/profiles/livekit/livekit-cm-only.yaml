@@ -13,6 +13,8 @@ skillsEnable:
   - writing-livekit-scenarios
 skillsDisable: []
 promptsDisable: ["*"]
+agentsDisable:
+  - comment-sicko
 mcpServersEnable: []
 mcpServersDisable:
   - exa

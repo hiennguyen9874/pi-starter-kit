@@ -25,6 +25,8 @@ skillsEnable:
   - i-have-adhd
 skillsDisable: []
 promptsDisable: ["*"]
+agentsDisable:
+  - comment-sicko
 mcpServersEnable: []
 mcpServersDisable:
   - exa
